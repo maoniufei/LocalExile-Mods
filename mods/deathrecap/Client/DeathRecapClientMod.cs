@@ -13,11 +13,11 @@ namespace LocalExile.Mods.DeathRecap.Client;
 /// </summary>
 public sealed class DeathRecapClientMod : IClientMod
 {
-    const int PanelWidth = 900;
+    const int PanelWidth = 1160;
     const int Pad = 30; // clears the ornate border
     const int Inner = PanelWidth - (Pad * 2);
     const int ColumnGap = 16;
-    const int LeftWidth = 400;
+    const int LeftWidth = 530;
     const int RightWidth = Inner - LeftWidth - ColumnGap;
     const int TitleHeight = 36;
     const int SectionHeader = 32;
@@ -87,12 +87,19 @@ public sealed class DeathRecapClientMod : IClientMod
     };
 
     // Hover description box, as headhunterqol's: gold title, blue lines.
-    const int TipWidth = 450, TipMaxLines = 6, TipPadX = 12, TipPadY = 10, TipTitleHeight = 28, TipTitleGap = 4, TipLineHeight = 24, TipBottomPad = 12;
-    const int TipMaxChars = 38; // keeps every line on a single row at TipWidth so labels never wrap and overlap
-    const int KillingBlowMaxChars = 60;
+    const int TipWidth = 700, TipMaxLines = 6, TipPadX = 14, TipPadY = 12, TipTitleHeight = 30, TipTitleGap = 4, TipLineHeight = 28, TipBottomPad = 12;
+    const int TipMaxUnits = 48; // display units (CJK = 2): keeps every line on a single row at TipWidth
+    const int KillingBlowMaxUnits = 68;
+    const int AttackerValueWidth = 250;
+    const int AttackerNameWidth = 268;
+    const int AttackerNameMaxUnits = 19;
+    const int AttackerSubMaxUnits = 38;
+    const int AttackerHeaderMaxUnits = 28;
+    const int TypeDotWidth = 220;
+    const int KillingBlowHeight = 28, FooterHeight = 28, CreditHeight = 28;
     static int TipHeight(int lines) => TipPadY + TipTitleHeight + (lines > 0 ? TipTitleGap + (lines * TipLineHeight) : 0) + TipBottomPad;
     const float Parked = -100000f;
-    const string FooterText = "Alt+D to toggle    /recap in chat    Alt+Shift+D: cursor check";
+    const string FooterText = "Alt+D 开关面板    /recap 聊天查看    Alt+Shift+D：光标检查";
     const int BarHeight = 14;
     const string Gold = "rgb( 244, 192, 118 )";     // matches Resurrect button text gold
     const string Parchment = "rgb( 224, 188, 146 )";
@@ -123,6 +130,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
     static readonly string[] TypeColours =
         ["rgb( 210, 200, 190 )", "rgb( 255, 128, 64 )", "rgb( 110, 170, 255 )", "rgb( 255, 225, 90 )", "rgb( 215, 110, 235 )"];
+    static readonly string[] TypeNames = ["物理", "火焰", "冰霜", "闪电", "混沌"];
 
     // Build the layout after initializing the type icons and colours.
     static readonly string PanelMarkup = BuildMarkup();
@@ -190,14 +198,14 @@ public sealed class DeathRecapClientMod : IClientMod
         context.TrackDisposable(game.Files.RegisterVirtualTextFile(DeathRecapProtocol.ButtonUiPath, ButtonMarkup, priority: 60));
         context.TrackDisposable(game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId,
-            "Toggle Death Recap",
+            "切换死亡回顾面板",
             KeyChord.FromKey('D', KeyModifiers.Alt),
             () => OnGameThread(() => { if (IsOpen) Close(); else Open(); }),
             allowWhenTextInputFocused: false,
             suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             DeathRecapProtocol.ToggleKeybindId + ".debug",
-            "Death Recap: show cursor position",
+            "死亡回顾：显示光标位置",
             KeyChord.FromKey('D', KeyModifiers.Alt | KeyModifiers.Shift),
             () => OnGameThread(() =>
             {
@@ -550,9 +558,9 @@ public sealed class DeathRecapClientMod : IClientMod
         if (!IsOpen) return;
         var c = CultureInfo.InvariantCulture;
         var r = _recap;
-        Set(_subtitle, r is null ? "No death recorded yet"
-            : r.TotalDamage == 0 && r.Hits == 0 ? "No damage recorded in your last 10 seconds"
-            : string.Create(c, $"Taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds"));
+        Set(_subtitle, r is null ? "尚未记录死亡"
+            : r.TotalDamage == 0 && r.Hits == 0 ? "最近 10 秒内没有记录到伤害"
+            : string.Create(c, $"在 {r.Seconds:0.0} 秒内承受了 {r.TotalDamage:N0} 点伤害"));
 
         // As PoE2's bars: one scale for every type (the largest taken + mitigated), solid taken then dim mitigated.
         int scale = r?.Types.Max(t => t.Taken + t.Mitigated) ?? 0;
@@ -560,14 +568,14 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             var t = r?.Types.ElementAtOrDefault(i);
             int taken = t?.Taken ?? 0, mitigated = t?.Mitigated ?? 0, overTime = t?.OverTime ?? 0;
-            Set(_typeMain[i], string.Create(c, $"{taken:N0} {DeathRecapProtocol.Types[i]}"));
-            Set(_typeDot[i], overTime > 0 ? string.Create(c, $"{overTime:N0} DoT") : "");
+            Set(_typeMain[i], string.Create(c, $"{taken:N0} {TypeNames[i]}"));
+            Set(_typeDot[i], overTime > 0 ? string.Create(c, $"持续 {overTime:N0}") : "");
             SetBar(i, scale > 0 ? (float)taken / scale : 0f, scale > 0 ? (float)mitigated / scale : 0f);
         }
 
         RenderAttackers();
         RenderDebuffs();
-        Set(_killingBlow, Clip(r?.KillingBlow ?? "", KillingBlowMaxChars));
+        Set(_killingBlow, ClipWidth(r?.KillingBlow ?? "", KillingBlowMaxUnits));
     }
 
     int MaxAttackerScroll() => Math.Max(0, (_recap?.Attackers.Count ?? 0) - Rows);
@@ -579,8 +587,8 @@ public sealed class DeathRecapClientMod : IClientMod
         int totalAttackers = r?.Attackers.Count ?? 0;
         _attackerScroll = Math.Clamp(_attackerScroll, 0, Math.Max(0, totalAttackers - Rows));
         Set(_attackersHeader, r is { Hits: > 0 }
-            ? string.Create(c, $"Attackers ({totalAttackers})   Hits: {r.Hits}")
-            : "Attackers");
+            ? ClipWidth(string.Create(c, $"攻击者（{totalAttackers}）  击中 {r.Hits} 次"), AttackerHeaderMaxUnits)
+            : "攻击者");
         Set(_attackerScrollLabel, totalAttackers > Rows
             ? string.Create(c, $"{_attackerScroll + 1}-{Math.Min(_attackerScroll + Rows, totalAttackers)}/{totalAttackers}")
             : "");
@@ -589,9 +597,9 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int idx = _attackerScroll + i;
             var a = r?.Attackers.ElementAtOrDefault(idx);
-            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {Clip(a.Name, 21)}"));
+            Set(_attackerMain[i], a is null ? "" : string.Create(c, $"{idx + 1}. {ClipWidth(a.Name, AttackerNameMaxUnits - (idx + 1).ToString(c).Length - 2)}"));
             Set(_attackerValue[i], a is null ? "" : string.Create(c, $"{a.Damage:N0} ({Pct(a.Damage, r!.TotalDamage)}%)"));
-            Set(_attackerSub[i], a is null ? "" : string.Create(c, $"{Split(a)}  ·  {a.Hits} hit{(a.Hits == 1 ? "" : "s")}"));
+            Set(_attackerSub[i], a is null ? "" : ClipWidth(string.Create(c, $"{Split(a)}  ·  击中 {a.Hits} 次"), AttackerSubMaxUnits));
         }
 
         if (_attackerScrollThumb is { } thumb)
@@ -645,9 +653,9 @@ public sealed class DeathRecapClientMod : IClientMod
         IReadOnlyList<DeathRecapDebuff> debuffs = _recap?.Debuffs ?? [];
         int maxScroll = MaxDebuffScroll();
         _debuffScroll = Math.Clamp(_debuffScroll, 0, maxScroll);
-        Set(_debuffsHeader, debuffs.Count > 0 ? $"Debuffs ({debuffs.Count})" : "Debuffs");
+        Set(_debuffsHeader, debuffs.Count > 0 ? $"减益（{debuffs.Count}）" : "减益");
         Set(_debuffsToggle, _debuffsOpen ? "[-]" : "[+]");
-        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? "None" : "");
+        Set(_debuffsNone, _debuffsOpen && debuffs.Count == 0 && _recap is not null ? "无" : "");
 
         int start = _debuffScroll * SlotsPerRow;
         for (int i = 0; i < SlotsPerRow; i++)
@@ -728,25 +736,25 @@ public sealed class DeathRecapClientMod : IClientMod
                 int hitTaken = Math.Max(0, taken - overTime);
                 var lines = new List<string>(5)
                 {
-                    string.Create(c, $"Taken: {taken:N0} ({Pct(taken, r.TotalDamage)}% of total)"),
+                    string.Create(c, $"承受：{taken:N0}（占总伤害 {Pct(taken, r.TotalDamage)}%）"),
                 };
                 if (overTime > 0)
                 {
                     lines.Add(hitTaken > 0
-                        ? string.Create(c, $"Hits: {hitTaken:N0}  ·  Over time: {overTime:N0}")
-                        : string.Create(c, $"Over time: {overTime:N0} (100%)"));
+                        ? string.Create(c, $"击中：{hitTaken:N0}  ·  持续伤害：{overTime:N0}")
+                        : string.Create(c, $"持续伤害：{overTime:N0}（100%）"));
                 }
                 if (hitTaken > 0 || mitigated > 0)
                 {
-                    lines.Add(string.Create(c, $"Mitigated (hits): {mitigated:N0} ({Pct(mitigated, hitTaken + mitigated)}%)"));
-                    lines.Add(string.Create(c, $"Hits before mitigation: {hitTaken + mitigated:N0}"));
+                    lines.Add(string.Create(c, $"减免（击中）：{mitigated:N0}（{Pct(mitigated, hitTaken + mitigated)}%）"));
+                    lines.Add(string.Create(c, $"减免前击中：{hitTaken + mitigated:N0}"));
                 }
                 else if (overTime == 0)
                 {
-                    lines.Add("Mitigated: 0 (0%)");
-                    lines.Add("Before mitigation: 0");
+                    lines.Add("减免：0（0%）");
+                    lines.Add("减免前：0");
                 }
-                return ($"{DeathRecapProtocol.Types[type]} Damage", lines);
+                return ($"{TypeNames[type]}伤害", lines);
             }, IsDebuff: false));
         }
         for (int i = 0; i < Rows; i++)
@@ -755,8 +763,8 @@ public sealed class DeathRecapClientMod : IClientMod
             if (_attackerRow[i] is not { } cell || r.Attackers.ElementAtOrDefault(idx) is not { } a) continue;
             RegisterHoverCell(new HoverCell(cell, $"attacker {idx + 1}", () => ($"{idx + 1}. {a.Name}", AttackerLines(a, r.TotalDamage)), IsDebuff: false));
         }
-        if (_killingZone is { } zone && r.KillingBlow.Length > KillingBlowMaxChars)
-            RegisterHoverCell(new HoverCell(zone, "killing blow", () => ("Killing blow", [r.KillingBlow]), IsDebuff: false));
+        if (_killingZone is { } zone && VisualUnits(r.KillingBlow) > KillingBlowMaxUnits)
+            RegisterHoverCell(new HoverCell(zone, "killing blow", () => ("致命一击", [r.KillingBlow]), IsDebuff: false));
     }
 
     /// <summary>Every frame while open: O(1) native hit-test lookup against cached hover cells (zero allocations).</summary>
@@ -802,7 +810,7 @@ public sealed class DeathRecapClientMod : IClientMod
 
         if (_debug)
             Set(_footer, string.Create(CultureInfo.InvariantCulture,
-                $"cursor {mx:0}, {my:0} via {how}   game hover: {(native?.Id is { Length: > 0 } id ? id : handle == 0 ? "none" : "other")}   cell: {hit?.Id ?? "none"}"));
+                $"光标 {mx:0}, {my:0}（{how switch { "game" => "游戏命中", _ => "坐标换算" }}）  游戏悬停：{(native?.Id is { Length: > 0 } id ? id : handle == 0 ? "无" : "其他")}  单元：{DebugCell(hit)}"));
 
         if (hit is null) { HideTip(); return; }
         if (Equals(hit.Id, _hovered)) return;
@@ -814,22 +822,36 @@ public sealed class DeathRecapClientMod : IClientMod
     static string[] AttackerLines(DeathRecapAttacker a, int total)
     {
         var c = CultureInfo.InvariantCulture;
-        var lines = new List<string> { string.Create(c, $"{a.Damage:N0} damage ({Pct(a.Damage, total)}%) in {a.Hits} hit{(a.Hits == 1 ? "" : "s")}") };
+        var lines = new List<string> { string.Create(c, $"{a.Damage:N0} 点伤害（{Pct(a.Damage, total)}%），{a.Hits} 次击中") };
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         for (int i = 0; i < v.Length && lines.Count < TipMaxLines; i++)
-            if (v[i] > 0) lines.Add(string.Create(c, $"{DeathRecapProtocol.Types[i]}: {v[i]:N0}"));
+            if (v[i] > 0) lines.Add(string.Create(c, $"{TypeNames[i]}：{v[i]:N0}"));
         return [.. lines];
     }
 
-    static readonly Regex DamageTypeWords = new(@"\b(Physical|Fire|Cold|Lightning|Chaos)\b", RegexOptions.Compiled);
+    static string DebugCell(HoverCell? hit) => hit?.Id switch
+    {
+        null => "无",
+        "killing blow" => "致命一击",
+        var id when id.StartsWith("attacker ", StringComparison.Ordinal) => "攻击者 " + id["attacker ".Length..],
+        var id when id.StartsWith("debuff ", StringComparison.Ordinal) => "减益 " + id["debuff ".Length..],
+        "Physical" => "物理",
+        "Fire" => "火焰",
+        "Cold" => "冰霜",
+        "Lightning" => "闪电",
+        "Chaos" => "混沌",
+        var id => id,
+    };
+
+    static readonly Regex DamageTypeWords = new("物理|火焰|冰霜|闪电|混沌", RegexOptions.Compiled);
 
     static string StyleDamageTypes(string text) => DamageTypeWords.Replace(text, m => m.Value switch
     {
-        "Physical" => "<rgb(210,200,190)>{Physical}",
-        "Fire" => "<rgb(255,128,64)>{Fire}",
-        "Cold" => "<rgb(110,170,255)>{Cold}",
-        "Lightning" => "<rgb(255,225,90)>{Lightning}",
-        "Chaos" => "<rgb(215,110,235)>{Chaos}",
+        "物理" => "<rgb(210,200,190)>{物理}",
+        "火焰" => "<rgb(255,128,64)>{火焰}",
+        "冰霜" => "<rgb(110,170,255)>{冰霜}",
+        "闪电" => "<rgb(255,225,90)>{闪电}",
+        "混沌" => "<rgb(215,110,235)>{混沌}",
         _ => m.Value,
     });
 
@@ -837,9 +859,9 @@ public sealed class DeathRecapClientMod : IClientMod
     void ShowTip(string title, IReadOnlyList<string> lines, UiRect anchor, bool styleDamageTypes = false)
     {
         if (_tipBox is not { } tip || _frame is null) return;
-        var wrapped = WrapLines(lines, TipMaxChars, TipMaxLines);
+        var wrapped = WrapLines(lines, TipMaxUnits, TipMaxLines);
         int count = wrapped.Count;
-        string titleText = Clip(title, TipMaxChars);
+        string titleText = ClipWidth(title, TipMaxUnits);
         if (_tipTitle is not null) _tipTitle.Text = styleDamageTypes ? StyleDamageTypes(titleText) : titleText;
         for (int k = 0; k < TipMaxLines; k++)
         {
@@ -856,29 +878,70 @@ public sealed class DeathRecapClientMod : IClientMod
         tip.SetPosition(x - at.X, y - at.Y);
     }
 
-    /// <summary>Splits any long tooltip line at word boundaries into separate label slots so no fixed-height label ever
-    /// wraps vertically onto its neighbours.</summary>
-    static List<string> WrapLines(IReadOnlyList<string> lines, int maxChars, int maxLines)
+    /// <summary>Splits any long tooltip line at word or punctuation boundaries into separate label slots so no fixed-height
+    /// label ever wraps vertically onto its neighbours. Widths are in display units (CJK glyphs count as two).</summary>
+    static List<string> WrapLines(IReadOnlyList<string> lines, int maxUnits, int maxLines)
     {
         var result = new List<string>(Math.Min(lines.Count + 2, maxLines));
         foreach (string raw in lines)
         {
             if (result.Count >= maxLines) break;
             string s = raw.Trim();
-            while (s.Length > maxChars && result.Count < maxLines)
+            while (VisualUnits(s) > maxUnits && result.Count < maxLines)
             {
-                int cut = s.LastIndexOf(' ', maxChars);
-                if (cut <= 0) cut = maxChars;
-                result.Add(s[..cut].TrimEnd());
-                s = s[cut..].TrimStart();
+                int units = 0, cut = 0, space = -1, punct = -1;
+                for (int i = 0; i < s.Length; i++)
+                {
+                    int w = IsWide(s[i]) ? 2 : 1;
+                    if (units + w > maxUnits) break;
+                    units += w;
+                    cut = i + 1;
+                    if (s[i] == ' ') space = i;
+                    else if (s[i] is '，' or '、' or '；' or '。' or '：' or '·') punct = i + 1;
+                }
+                if (cut <= 0) cut = 1;
+                int at = Math.Max(punct, space);
+                if (at <= 0 || at > cut) at = cut;
+                result.Add(s[..at].TrimEnd());
+                s = s[at..].TrimStart();
             }
             if (s.Length > 0 && result.Count < maxLines) result.Add(s);
         }
         return result;
     }
 
-    static string Clip(string text, int maxChars) =>
-        text.Length <= maxChars ? text : text[..(maxChars - 1)].TrimEnd() + "…";
+    static bool IsWide(char c) =>
+        c == '…' || c >= 0x1100 && (
+            c <= 0x115F || c == 0x2329 || c == 0x232A ||
+            (c >= 0x2E80 && c <= 0xA4CF && c != 0x303F) ||
+            (c >= 0xAC00 && c <= 0xD7A3) ||
+            (c >= 0xF900 && c <= 0xFAFF) ||
+            (c >= 0xFE30 && c <= 0xFE6F) ||
+            (c >= 0xFF00 && c <= 0xFF60) ||
+            (c >= 0xFFE0 && c <= 0xFFE6));
+
+    static int VisualUnits(string text)
+    {
+        int units = 0;
+        foreach (char c in text) units += IsWide(c) ? 2 : 1;
+        return units;
+    }
+
+    static string ClipWidth(string text, int maxUnits)
+    {
+        if (maxUnits <= 0) return "";
+        if (maxUnits < 2) return "";
+        if (VisualUnits(text) <= maxUnits) return text;
+        int units = 0, cut = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            int w = IsWide(text[i]) ? 2 : 1;
+            if (units + w > maxUnits - 2) break;
+            units += w;
+            cut = i + 1;
+        }
+        return text[..cut].TrimEnd() + "…";
+    }
 
     void HideTip()
     {
@@ -922,7 +985,7 @@ public sealed class DeathRecapClientMod : IClientMod
     {
         int[] v = [a.Physical, a.Fire, a.Cold, a.Lightning, a.Chaos];
         var parts = v.Select((n, i) => (n, i)).Where(x => x.n > 0).OrderByDescending(x => x.n).Take(2)
-            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{DeathRecapProtocol.Types[x.i]} {x.n:N0}"));
+            .Select(x => string.Create(CultureInfo.InvariantCulture, $"{TypeNames[x.i]} {x.n:N0}"));
         return string.Join("  ", parts);
     }
 
@@ -953,7 +1016,7 @@ public sealed class DeathRecapClientMod : IClientMod
     static string BuildMarkup()
     {
         int columnsHeight = Math.Max(SectionHeader + 6 + (5 * TypeRow) + 6, AttackersHeight + 10 + DebuffsHeight);
-        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + 26 + 20 + 18 + Pad - 8;
+        int height = Pad + TitleHeight + 30 + 14 + columnsHeight + 12 + KillingBlowHeight + FooterHeight + CreditHeight + Pad - 8;
 
         var sb = new StringBuilder(24576);
         sb.AppendLine("// Death Recap window (3.29.3d)");
@@ -1001,7 +1064,7 @@ public sealed class DeathRecapClientMod : IClientMod
         Box(sb, "panel_inner_rim", gx, gy, gw, gh, "argb( 0, 0, 0, 0 )", Rim);
 
         int y = Pad - 6;
-        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, TitleHeight, "MiddleCentre", "Fonts.NormalSC", Gold, "Death Summary");
+        Label(sb, "\t", "title_label", Pad + 50, y, Inner - 100, TitleHeight, "MiddleCentre", "Fonts.NormalSC", Gold, "死亡回顾");
         sb.AppendLine("\tbegin BasicButton");
         sb.AppendLine("\t\tid = close_button;");
         sb.AppendLine($"\t\tlocation = {PanelWidth - Pad - TitleHeight}, {y};");
@@ -1019,7 +1082,7 @@ public sealed class DeathRecapClientMod : IClientMod
         int lx = Pad, rx = Pad + LeftWidth + ColumnGap;
         int typesTop = y + SectionHeader + 6, attackersTop = y + SectionHeader + 6;
         Box(sb, "types_box", lx, y, LeftWidth, columnsHeight, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "types_header", lx, y, LeftWidth, "Damage Taken");
+        Header(sb, "types_header", lx, y, LeftWidth, "承受伤害");
         for (int i = 0; i < 5; i++)
         {
             int ry = typesTop + (i * TypeRow);
@@ -1029,9 +1092,9 @@ public sealed class DeathRecapClientMod : IClientMod
             Box(sb, $"type_icon_box_{i}", bx, by, box, box, "argb( 255, 22, 10, 5 )", Rim);
             Picture(sb, $"type_icon_{i}", bx + ((box - IconSize) / 2), by + ((box - IconSize) / 2), IconSize, IconSize, TypeIcons[i]);
             int tx = bx + box + 12, tw = lx + LeftWidth - 14 - tx;
-            const int dotW = 115;
-            Label(sb, "\t", $"type_main_{i}", tx, ry + 5, tw - dotW, 24, "MiddleLeft", "Fonts.SmallNormalSC", TypeColours[i]);
-            Label(sb, "\t", $"type_dot_{i}", tx + tw - dotW, ry + 6, dotW, 22, "MiddleRight", "Fonts.Small", Parchment);
+            const int dotW = TypeDotWidth;
+            Label(sb, "\t", $"type_main_{i}", tx, ry + 4, tw - dotW, 26, "MiddleLeft", "Fonts.SharpSmall", TypeColours[i]);
+            Label(sb, "\t", $"type_dot_{i}", tx + tw - dotW, ry + 4, dotW, 26, "MiddleRight", "Fonts.SharpSmall", Parchment);
             // Bar: a track holding two fills (no location: code sizes them and places them from the centre).
             sb.AppendLine("\tbegin Frame");
             sb.AppendLine($"\t\tid = type_track_{i};");
@@ -1046,15 +1109,15 @@ public sealed class DeathRecapClientMod : IClientMod
 
         // Attackers (numbered, wheel-scrollable with a thin PoE orange scrollbar when > 4 attackers).
         Box(sb, "attackers_box", rx, y, RightWidth, AttackersHeight, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "attackers_header", rx, y, RightWidth, "Attackers");
-        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 78, y + 2, 68, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
+        Header(sb, "attackers_header", rx, y, RightWidth, "攻击者", rightReserve: 138, font: "Fonts.Small");
+        Label(sb, "\t", "attacker_scroll_label", rx + RightWidth - 138, y + 2, 128, SectionHeader, "MiddleRight", "Fonts.Small", Parchment);
         for (int i = 0; i < Rows; i++)
         {
             int ry = attackersTop + (i * AttackerRow);
             // Name left, damage right, then type split and hits: each a single line, nothing wraps.
-            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 3, RightWidth - 172, 22, "MiddleLeft", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 160, ry + 3, 130, 22, "MiddleRight", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 25, RightWidth - 56, 20, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
+            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 2, AttackerNameWidth, 24, "MiddleLeft", "Fonts.Small", Gold);
+            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 14 - AttackerValueWidth, ry + 2, AttackerValueWidth, 24, "MiddleRight", "Fonts.SharpSmall", Gold);
+            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 24, RightWidth - 56, 22, "MiddleLeft", "Fonts.SharpSmall", "rgb( 194, 168, 138 )");
         }
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = attacker_scroll_track;");
@@ -1074,7 +1137,7 @@ public sealed class DeathRecapClientMod : IClientMod
         int dy = y + AttackersHeight + 10;
         int debuffsBoxH = columnsHeight - AttackersHeight - 10;
         Box(sb, "debuffs_box", rx, dy, RightWidth, debuffsBoxH, "argb( 170, 26, 11, 5 )", Rim);
-        Header(sb, "debuffs_header", rx, dy, RightWidth, "Debuffs");
+        Header(sb, "debuffs_header", rx, dy, RightWidth, "减益", rightReserve: 60);
         Label(sb, "\t", "debuffs_toggle", rx + RightWidth - 60, dy + 1, 48, SectionHeader, "MiddleRight", "Fonts.NormalSC", Gold, "[-]");
         Label(sb, "\t", "debuffs_none", rx + 16, dy + SectionHeader + 12, RightWidth - 40, 24, "MiddleLeft", "Fonts.Small", "rgb( 194, 168, 138 )");
         sb.AppendLine("\tbegin Frame");
@@ -1095,11 +1158,11 @@ public sealed class DeathRecapClientMod : IClientMod
         y += 8;
 
         int killingY = y;
-        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, 26, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
-        y += 26;
-        Label(sb, "\t", "footer_label", Pad, y, Inner, 20, "MiddleCentre", "Fonts.Small", "rgb( 138, 124, 104 )", FooterText);
-        y += 20;
-        Label(sb, "\t", "credit_label", Pad, y, Inner, 18, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", "<smaller>{mod by shefskii}");
+        Label(sb, "\t", "killing_blow_label", Pad, y, Inner, KillingBlowHeight, "MiddleCentre", "Fonts.SmallNormalSC", "rgb( 230, 90, 80 )");
+        y += KillingBlowHeight;
+        Label(sb, "\t", "footer_label", Pad, y, Inner, FooterHeight, "MiddleCentre", "Fonts.SharpSmall", "rgb( 138, 124, 104 )", FooterText);
+        y += FooterHeight;
+        Label(sb, "\t", "credit_label", Pad, y, Inner, CreditHeight, "MiddleCentre", "Fonts.Small", "rgb( 186, 134, 78 )", "<smaller>{模组作者：shefskii}");
 
         // Hover cells: invisible and mouse-enabled, each exactly over its visible box, after everything they cover so the
         // game's hit test reports them (not the labels or bars inside).
@@ -1107,7 +1170,7 @@ public sealed class DeathRecapClientMod : IClientMod
             Zone(sb, $"type_zone_{i}", lx + 6, typesTop + (i * TypeRow) + 2, LeftWidth - 12, TypeRow - 4);
         for (int i = 0; i < Rows; i++)
             Zone(sb, $"attacker_row_{i}", rx + 6, attackersTop + (i * AttackerRow), RightWidth - 12, AttackerRow - 2);
-        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, 26);
+        Zone(sb, "killing_blow_zone", Pad, killingY, Inner, KillingBlowHeight);
 
         // Reuse one picture and one hover target per visible position.
         for (int k = 0; k < SlotsPerRow; k++)
@@ -1167,10 +1230,10 @@ public sealed class DeathRecapClientMod : IClientMod
     }
 
     /// <summary>A section's title strip, as PoE2's: a darker ember band, small caps, the game's divider under it.</summary>
-    static void Header(StringBuilder sb, string id, int x, int y, int w, string text)
+    static void Header(StringBuilder sb, string id, int x, int y, int w, string text, int rightReserve = 0, string font = "Fonts.NormalSC")
     {
         Box(sb, id + "_band", x + 1, y + 1, w - 2, SectionHeader, "argb( 235, 68, 29, 10 )", RowRim);
-        Label(sb, "\t", id, x + 12, y + 1, w - 24, SectionHeader, "MiddleLeft", "Fonts.NormalSC", Gold, text);
+        Label(sb, "\t", id, x + 12, y + 1, w - 24 - rightReserve, SectionHeader, "MiddleLeft", font, Gold, text);
         Divider(sb, id + "_divider", x + 6, y + SectionHeader - 2, w - 12);
     }
 

@@ -1,9 +1,9 @@
 {
   "id": "deathrecap",
-  "name": "Death Recap",
-  "description": "A Path of Exile 2 style Death Summary for PoE1: after you die, see how much damage you took and how fast, each damage type taken and mitigated with paired DoTs, numbered scrollable attackers, active ailments and debuffs, and the killing blow. Alt+D toggles the panel (LECE); /recap prints it in chat. Lightweight and tested on a live client for performance checks.",
+  "name": "死亡回顾",
+  "description": "为 PoE1 打造的 PoE2 风格死亡总结：死亡后查看承受了多少伤害、速度多快，各伤害类型承受与减免及对应持续伤害，带编号的可滚动攻击者列表、生效中的异常状态与减益，以及致命一击。按 Alt+D 开关面板（LECE）；输入 /recap 在聊天中查看。轻量且已在实际客户端测试性能。",
   "author": "shefskii",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "compatibleClientVersions": [
     "0.7.2-beta",
     "0.7.3-beta",

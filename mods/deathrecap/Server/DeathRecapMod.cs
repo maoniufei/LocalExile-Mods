@@ -14,10 +14,11 @@ public sealed class DeathRecapMod : IMod, IDisposable
 {
     const double WindowSeconds = 10;
     const double DebuffRefreshSeconds = 0.5; // non-lethal debuff snapshot cadence (lethal hits snapshot immediately)
-    const string Usage = "/recap (your last death: damage taken by type and by attacker)";
+    const string Usage = "/recap（查看上次死亡：按伤害类型与攻击者统计承受的伤害）";
 
     // DeathRecapProtocol.Types order: Physical, Fire, Cold, Lightning, Chaos.
     static readonly DamageType[] Order = [DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos];
+    static readonly string[] TypeNames = ["物理", "火焰", "冰霜", "闪电", "混沌"];
     static readonly uint BlindedStat = Stat.Of("blinded");
 
     internal readonly record struct Hit(
@@ -70,7 +71,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         _subscriptions.Add(GameEvents.Command(id, "recap", Usage, async (player, _) =>
         {
             var last = lastRecap(player);
-            foreach (string line in last is null ? ["No death recorded yet this session."] : Describe(last))
+            foreach (string line in last is null ? ["本次登录尚未记录死亡。"] : Describe(last))
                 await player.Commands!.Reply(line);
             if (last is not null && _bridge.IsPluginReady(player)) await _bridge.SendRecapAsync(player, last with { OpenPanel = true });
         }));
@@ -202,9 +203,9 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (_bridge.IsPluginReady(player)) await _bridge.SendRecapAsync(player, recap);
         if (player.Commands is { } chat)
             await chat.Reply(recap.TotalDamage == 0 && recap.Hits == 0
-                ? "Death Recap: no damage recorded in your last 10 seconds."
+                ? "死亡回顾：最近 10 秒内没有记录到伤害。"
                 : string.Create(CultureInfo.InvariantCulture,
-                    $"Death Recap: took {recap.TotalDamage:N0} damage in {recap.Seconds:0.0} seconds from {recap.Hits} hit{(recap.Hits == 1 ? "" : "s")} and damage over time. {recap.KillingBlow}. /recap for details."));
+                    $"死亡回顾：你在 {recap.Seconds:0.0} 秒内承受了 {recap.TotalDamage:N0} 点伤害，来自 {recap.Hits} 次击中与持续伤害。{recap.KillingBlow}。发送 /recap 查看详情。"));
     }
 
     sealed class AttackerAcc(string name)
@@ -217,7 +218,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
     {
         var c = CultureInfo.InvariantCulture;
         if (hits.Count == 0 && ticks.Count == 0)
-            return new(0, 0, 0, [.. DeathRecapProtocol.Types.Select(t => new DeathRecapType(t, 0, 0))], [], "No damage recorded", debuffs);
+            return new(0, 0, 0, [.. DeathRecapProtocol.Types.Select(t => new DeathRecapType(t, 0, 0))], [], "未记录到伤害", debuffs);
 
         Span<int> taken = stackalloc int[5];
         Span<int> mitigated = stackalloc int[5];
@@ -264,7 +265,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         if (ticks.Count > 0 && (hits.Count == 0 || !hits[^1].Lethal && lastTick.Now >= lastHitAt))
         {
             // Over-time callbacks precede the shared resource payment. They cannot identify a lethal contributor.
-            killing = string.Create(c, $"Killing blow not recorded. Last damage over time: {lastTick.Amount:N0} {DeathRecapProtocol.Types[lastTick.Type]}");
+            killing = string.Create(c, $"未记录到致命一击。最后一次持续伤害：{lastTick.Amount:N0} {TypeName(lastTick.Type)}");
             end = lastTick.Now;
         }
         else
@@ -276,9 +277,9 @@ public sealed class DeathRecapMod : IMod, IDisposable
                 int v = last.TakenAt(i);
                 if (v > topVal) { topVal = v; top = i; }
             }
-            string label = last.Lethal ? "Killing blow" : "Killing blow not recorded. Last hit";
-            string type = topVal > 0 ? $" ({DeathRecapProtocol.Types[top]})" : "";
-            killing = string.Create(c, $"{label}: {last.Attacker}, {last.Damage:N0}{type}");
+            string label = last.Lethal ? "致命一击" : "未记录到致命一击。最后击中";
+            string type = topVal > 0 ? $"（{TypeName(top)}）" : "";
+            killing = string.Create(c, $"{label}：{last.Attacker}，{last.Damage:N0}{type}");
             end = last.Now;
         }
         return new(totalDamage, end - first, hits.Count, types, attackers, killing, debuffs);
@@ -300,59 +301,59 @@ public sealed class DeathRecapMod : IMod, IDisposable
             if (ignite)
             {
                 double igniteDps = player.ElementalAilments.Magnitude(PlayerElementalAilments.Kind.Ignite, now);
-                Add(new("Ignited", "Ignited", [igniteDps > 0
-                    ? string.Create(c, $"{igniteDps:N0} Fire per second")
-                    : "Fire damage over time"]));
+                Add(new("Ignited", "点燃", [igniteDps > 0
+                    ? string.Create(c, $"每秒 {igniteDps:N0} 火焰伤害")
+                    : "持续火焰伤害"]));
             }
-            if (freeze) Add(new("Frozen", "Frozen", ["Cannot act"]));
-            if (chill > 0) Add(new("Chilled", string.Create(c, $"Chilled ({chill}%)"), [string.Create(c, $"{chill}% reduced Action Speed")]));
-            if (shock > 0) Add(new("Shocked", string.Create(c, $"Shocked ({shock}%)"), [string.Create(c, $"{shock}% increased Damage taken")]));
+            if (freeze) Add(new("Frozen", "冰冻", ["无法行动"]));
+            if (chill > 0) Add(new("Chilled", string.Create(c, $"冰缓（{chill}%）"), [string.Create(c, $"行动速度降低 {chill}%")]));
+            if (shock > 0) Add(new("Shocked", string.Create(c, $"感电（{shock}%）"), [string.Create(c, $"承受伤害提高 {shock}%")]));
         }
 
         // 2. Alternate elemental ailments (Scorch, Brittle, Sap)
         if ((int)player.RuleAilments.Magnitude((int)Game.AlternateKind.Scorch, now) is > 0 and var scorch)
-            Add(new("Scorched", string.Create(c, $"Scorched ({scorch}%)"), [string.Create(c, $"-{scorch}% to Elemental Resistances")]));
+            Add(new("Scorched", string.Create(c, $"烧灼（{scorch}%）"), [string.Create(c, $"元素抗性降低 {scorch}%")]));
         if (player.RuleAilments.Magnitude((int)Game.AlternateKind.Brittle, now) is > 0 and var brittleRaw)
         {
             double brittle = brittleRaw / 100.0;
-            Add(new("Brittle", string.Create(c, $"Brittle (+{brittle:0.#}%)"), [string.Create(c, $"+{brittle:0.#}% Critical Strike Chance taken")]));
+            Add(new("Brittle", string.Create(c, $"易碎（+{brittle:0.#}%）"), [string.Create(c, $"承受暴击率提高 {brittle:0.#}%")]));
         }
         if ((int)player.RuleAilments.Magnitude((int)Game.AlternateKind.Sap, now) is > 0 and var sap)
-            Add(new("Sapped", string.Create(c, $"Sapped ({sap}%)"), [string.Create(c, $"{sap}% less Damage dealt")]));
+            Add(new("Sapped", string.Create(c, $"精疲力尽（{sap}%）"), [string.Create(c, $"造成的伤害降低 {sap}%")]));
 
         // 3. Damaging ailments & DoT debuffs (Bleeding, Poison, Corrupted Blood, Decay)
         var ailments = player.IncomingAilments;
         if (!ailments.Idle)
         {
             if (ailments.Bleeding(now))
-                Add(new("Bleeding", "Bleeding", [
-                    string.Create(c, $"{ailments.BleedPerSecond(now):N0} Physical per second"),
-                    string.Create(c, $"{Math.Max(0, ailments.BleedingUntil(now) - now):0.0}s remaining")]));
+                Add(new("Bleeding", "流血", [
+                    string.Create(c, $"每秒 {ailments.BleedPerSecond(now):N0} 物理伤害"),
+                    string.Create(c, $"剩余 {Math.Max(0, ailments.BleedingUntil(now) - now):0.0} 秒")]));
             if (ailments.PoisonStacks(now) is > 0 and var poisons)
-                Add(new("Poisoned", poisons == 1 ? "Poisoned" : string.Create(c, $"Poisoned x{poisons}"), [
-                    string.Create(c, $"{poisons} stack{(poisons == 1 ? "" : "s")}"),
-                    string.Create(c, $"{ailments.PoisonPerSecond(now):N0} Chaos per second"),
-                    string.Create(c, $"{Math.Max(0, ailments.PoisonUntil(now) - now):0.0}s remaining")]));
+                Add(new("Poisoned", poisons == 1 ? "中毒" : string.Create(c, $"中毒 ×{poisons}"), [
+                    string.Create(c, $"{poisons} 层"),
+                    string.Create(c, $"每秒 {ailments.PoisonPerSecond(now):N0} 混沌伤害"),
+                    string.Create(c, $"剩余 {Math.Max(0, ailments.PoisonUntil(now) - now):0.0} 秒")]));
         }
         var cb = Game.PlayerCorruptedBloodInfo(player, now);
         if (cb.Stacks > 0)
-            Add(new("CorruptedBlood", cb.Stacks == 1 ? "Corrupted Blood" : string.Create(c, $"Corrupted Blood x{cb.Stacks}"), [
-                string.Create(c, $"{cb.Stacks} stack{(cb.Stacks == 1 ? "" : "s")}"),
-                string.Create(c, $"{cb.Dps:N0} Physical per second"),
-                string.Create(c, $"{Math.Max(0, cb.Until - now):0.0}s remaining")]));
+            Add(new("CorruptedBlood", cb.Stacks == 1 ? "腐化之血" : string.Create(c, $"腐化之血 ×{cb.Stacks}"), [
+                string.Create(c, $"{cb.Stacks} 层"),
+                string.Create(c, $"每秒 {cb.Dps:N0} 物理伤害"),
+                string.Create(c, $"剩余 {Math.Max(0, cb.Until - now):0.0} 秒")]));
         var decay = Game.PlayerDecayInfo(player, now);
         if (decay.Active)
-            Add(new("Decay", "Decay", [
-                "Chaos damage over time",
-                string.Create(c, $"{Math.Max(0, decay.Until - now):0.0}s remaining")]));
+            Add(new("Decay", "腐蚀", [
+                "持续混沌伤害",
+                string.Create(c, $"剩余 {Math.Max(0, decay.Until - now):0.0} 秒")]));
 
         // 4. Blind
         if (blind.Less > 0 && blind.Until > now)
         {
-            var lines = new List<string>(2) { string.Create(c, $"{blind.Less}% less Accuracy & Evasion") };
+            var lines = new List<string>(2) { string.Create(c, $"命中与闪避降低 {blind.Less}%") };
             if (double.IsFinite(blind.Until) && blind.Until > now)
-                lines.Add(string.Create(c, $"{Math.Max(0, blind.Until - now):0.0}s remaining"));
-            Add(new("Blinded", string.Create(c, $"Blinded ({blind.Less}%)"), lines));
+                lines.Add(string.Create(c, $"剩余 {Math.Max(0, blind.Until - now):0.0} 秒"));
+            Add(new("Blinded", string.Create(c, $"致盲（{blind.Less}%）"), lines));
         }
 
         // 5. All PlayerDebuffs (Crushed, Maimed, Hindered, Withered, Intimidated, Unnerved, Covered in Ash/Frost,
@@ -379,7 +380,7 @@ public sealed class DeathRecapMod : IMod, IDisposable
         string id = info?.Id ?? "";
         int stacks = instances.Count;
         double maxUntil = instances.Max(d => d.Until);
-        string? rem = double.IsFinite(maxUntil) ? string.Create(c, $"{Math.Max(0, maxUntil - now):0.0}s remaining") : null;
+        string? rem = double.IsFinite(maxUntil) ? string.Create(c, $"剩余 {Math.Max(0, maxUntil - now):0.0} 秒") : null;
 
         int SumStat(uint stat)
         {
@@ -401,153 +402,174 @@ public sealed class DeathRecapMod : IMod, IDisposable
         {
             int pct = Math.Abs(SumStat(Stat.BaseAdditionalPhysicalDamageReductionPct));
             if (pct == 0) pct = Game.CrushReductionPct;
-            return new("Crushed", string.Create(c, $"Crushed ({pct}%)"),
-                WithRem(string.Create(c, $"-{pct}% Physical Damage Reduction")));
+            return new("Crushed", string.Create(c, $"碾压（{pct}%）"),
+                WithRem(string.Create(c, $"物理伤害减免降低 {pct}%")));
         }
         if (row == Game.MaimedBuffRow || id == "maim")
         {
             int slow = Math.Abs(SumStat(Stat.BaseMovementVelocityPlusPct));
             int physTaken = SumStat(Stat.PhysicalDamageTakenPlusPct);
             var lines = new List<string>(3);
-            lines.Add(slow > 0 ? string.Create(c, $"{slow}% reduced Movement Speed") : "30% reduced Movement Speed");
-            if (physTaken > 0) lines.Add(string.Create(c, $"{physTaken}% increased Physical taken"));
+            lines.Add(slow > 0 ? string.Create(c, $"移动速度降低 {slow}%") : "移动速度降低 30%");
+            if (physTaken > 0) lines.Add(string.Create(c, $"承受的物理伤害提高 {physTaken}%"));
             if (rem is not null) lines.Add(rem);
-            return new("Maimed", slow > 0 ? string.Create(c, $"Maimed ({slow}%)") : "Maimed (30%)", lines);
+            return new("Maimed", slow > 0 ? string.Create(c, $"瘫痪（{slow}%）") : "瘫痪（30%）", lines);
         }
         if (row == 505 || id == "hinder")
         {
             int slow = Math.Abs(SumStat(Stat.BaseMovementVelocityPlusPct));
             if (slow == 0) slow = 30;
-            return new("Hindered", string.Create(c, $"Hindered ({slow}%)"),
-                WithRem(string.Create(c, $"{slow}% reduced Movement Speed")));
+            return new("Hindered", string.Create(c, $"阻碍（{slow}%）"),
+                WithRem(string.Create(c, $"移动速度降低 {slow}%")));
         }
         if (row == Game.IntimidatedBuffRow || id.StartsWith("intimidated", StringComparison.Ordinal))
-            return new("Intimidated", "Intimidated (10%)", WithRem("10% increased Attack Damage taken"));
+            return new("Intimidated", "威吓（10%）", WithRem("承受的攻击伤害提高 10%"));
         if (row == Game.UnnervedBuffRow || id == "unnerved")
-            return new("Unnerved", "Unnerved (10%)", WithRem("10% increased Spell Damage taken"));
+            return new("Unnerved", "不安（10%）", WithRem("承受的法术伤害提高 10%"));
         if (row == Game.CoveredInAshBuffRow || id == "cover_in_ash")
-            return new("CoveredInAsh", "Covered in Ash (20%)", WithRem("20% increased Fire Damage taken", "20% less Movement Speed"));
+            return new("CoveredInAsh", "灰烬缠身（20%）", WithRem("承受的火焰伤害提高 20%", "移动速度降低 20%"));
         if (id == "cover_in_frost")
-            return new("CoveredInFrost", "Covered in Frost (20%)", WithRem("20% increased Cold Damage taken"));
+            return new("CoveredInFrost", "冰霜缠身（20%）", WithRem("承受的冰霜伤害提高 20%"));
         if (id == "withered")
         {
             int chaosTaken = SumStat(Stat.ChaosDamageTakenPlusPct);
             if (chaosTaken == 0) chaosTaken = stacks * 6;
-            return new("Withered", stacks == 1 ? string.Create(c, $"Withered ({chaosTaken}%)") : string.Create(c, $"Withered x{stacks} ({chaosTaken}%)"),
-                WithRem(string.Create(c, $"{chaosTaken}% increased Chaos Damage taken")));
+            return new("Withered", stacks == 1 ? string.Create(c, $"死亡凋零（{chaosTaken}%）") : string.Create(c, $"死亡凋零 ×{stacks}（{chaosTaken}%）"),
+                WithRem(string.Create(c, $"承受的混沌伤害提高 {chaosTaken}%")));
         }
         if (id == "blinded")
-            return new("Blinded", "Blinded (20%)", WithRem("20% less Accuracy & Evasion"));
+            return new("Blinded", "致盲（20%）", WithRem("命中与闪避降低 20%"));
         if (id.Contains("debilitat", StringComparison.Ordinal))
-            return new("Debilitated", "Debilitated", WithRem("10% less Damage dealt", "20% less Movement Speed"));
+            return new("Debilitated", "疲惫", WithRem("造成的伤害降低 10%", "移动速度降低 20%"));
 
         // Exposures (BuffDefinitions 1268/1269/1270: reduced_fire/cold/lightning_resistance_from_skill)
         if (row == Game.ExposureBuffRows[0] || id is "reduced_fire_resistance_from_skill" || id.Contains("fire_exposure", StringComparison.Ordinal))
         {
             int val = Math.Abs(SumStat(Stat.BaseFireDamageResistancePct));
-            return new("FireExposure", val > 0 ? string.Create(c, $"Fire Exposure ({val}%)") : "Fire Exposure",
-                WithRem(val > 0 ? string.Create(c, $"-{val}% Fire Resistance") : "Reduced Fire Resistance"));
+            return new("FireExposure", val > 0 ? string.Create(c, $"火焰曝露（{val}%）") : "火焰曝露",
+                WithRem(val > 0 ? string.Create(c, $"火焰抗性降低 {val}%") : "火焰抗性降低"));
         }
         if (row == Game.ExposureBuffRows[1] || id is "reduced_cold_resistance_from_skill" || id.Contains("cold_exposure", StringComparison.Ordinal))
         {
             int val = Math.Abs(SumStat(Stat.BaseColdDamageResistancePct));
-            return new("ColdExposure", val > 0 ? string.Create(c, $"Cold Exposure ({val}%)") : "Cold Exposure",
-                WithRem(val > 0 ? string.Create(c, $"-{val}% Cold Resistance") : "Reduced Cold Resistance"));
+            return new("ColdExposure", val > 0 ? string.Create(c, $"冰霜曝露（{val}%）") : "冰霜曝露",
+                WithRem(val > 0 ? string.Create(c, $"冰霜抗性降低 {val}%") : "冰霜抗性降低"));
         }
         if (row == Game.ExposureBuffRows[2] || id is "reduced_lightning_resistance_from_skill" || id.Contains("lightning_exposure", StringComparison.Ordinal))
         {
             int val = Math.Abs(SumStat(Stat.BaseLightningDamageResistancePct));
-            return new("LightningExposure", val > 0 ? string.Create(c, $"Lightning Exposure ({val}%)") : "Lightning Exposure",
-                WithRem(val > 0 ? string.Create(c, $"-{val}% Lightning Resistance") : "Reduced Lightning Resistance"));
+            return new("LightningExposure", val > 0 ? string.Create(c, $"闪电曝露（{val}%）") : "闪电曝露",
+                WithRem(val > 0 ? string.Create(c, $"闪电抗性降低 {val}%") : "闪电抗性降低"));
         }
 
         // Curses & Marks
         if (id == "curse_vulnerability")
         {
             int pct = SumStat(Stat.PhysicalDamageTakenPlusPct);
-            return new("Vulnerability", pct > 0 ? string.Create(c, $"Vulnerability ({pct}%)") : "Vulnerability",
-                WithRem(pct > 0 ? string.Create(c, $"{pct}% increased Physical taken") : "Increased Physical Damage taken"));
+            return new("Vulnerability", pct > 0 ? string.Create(c, $"脆弱（{pct}%）") : "脆弱",
+                WithRem(pct > 0 ? string.Create(c, $"承受的物理伤害提高 {pct}%") : "承受的物理伤害提高"));
         }
         if (id == "curse_temporal_chains")
         {
             int pct = Math.Abs(SumStat(Stat.TemporalChainsActionSpeedPlusPctFinal) - SumStat(Stat.ActionSpeedMinusPct));
-            return new("TemporalChains", pct > 0 ? string.Create(c, $"Temporal Chains ({pct}%)") : "Temporal Chains",
-                WithRem(pct > 0 ? string.Create(c, $"{pct}% less Action Speed") : "Reduced Action Speed"));
+            return new("TemporalChains", pct > 0 ? string.Create(c, $"时空锁链（{pct}%）") : "时空锁链",
+                WithRem(pct > 0 ? string.Create(c, $"行动速度降低 {pct}%") : "行动速度降低"));
         }
         if (id == "curse_enfeeble")
-            return new("Enfeeble", "Enfeeble", WithRem("Reduced Accuracy, Crit & Damage"));
+            return new("Enfeeble", "衰弱", WithRem("命中、暴击与伤害降低"));
         if (id == "curse_elemental_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseResistAllElementsPct));
-            return new("ElementalWeakness", pct > 0 ? string.Create(c, $"Elemental Weakness ({pct}%)") : "Elemental Weakness",
-                WithRem(pct > 0 ? string.Create(c, $"-{pct}% to Elemental Resistances") : "Reduced Elemental Resistances"));
+            return new("ElementalWeakness", pct > 0 ? string.Create(c, $"元素虚弱（{pct}%）") : "元素虚弱",
+                WithRem(pct > 0 ? string.Create(c, $"元素抗性降低 {pct}%") : "元素抗性降低"));
         }
         if (id == "curse_fire_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseFireDamageResistancePct));
-            return new("Flammability", pct > 0 ? string.Create(c, $"Flammability ({pct}%)") : "Flammability",
-                WithRem(pct > 0 ? string.Create(c, $"-{pct}% Fire Resistance") : "Reduced Fire Resistance"));
+            return new("Flammability", pct > 0 ? string.Create(c, $"易燃（{pct}%）") : "易燃",
+                WithRem(pct > 0 ? string.Create(c, $"火焰抗性降低 {pct}%") : "火焰抗性降低"));
         }
         if (id == "curse_cold_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseColdDamageResistancePct));
-            return new("Frostbite", pct > 0 ? string.Create(c, $"Frostbite ({pct}%)") : "Frostbite",
-                WithRem(pct > 0 ? string.Create(c, $"-{pct}% Cold Resistance") : "Reduced Cold Resistance"));
+            return new("Frostbite", pct > 0 ? string.Create(c, $"霜咬（{pct}%）") : "霜咬",
+                WithRem(pct > 0 ? string.Create(c, $"冰霜抗性降低 {pct}%") : "冰霜抗性降低"));
         }
         if (id == "curse_lightning_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseLightningDamageResistancePct));
-            return new("Conductivity", pct > 0 ? string.Create(c, $"Conductivity ({pct}%)") : "Conductivity",
-                WithRem(pct > 0 ? string.Create(c, $"-{pct}% Lightning Resistance") : "Reduced Lightning Resistance"));
+            return new("Conductivity", pct > 0 ? string.Create(c, $"导电（{pct}%）") : "导电",
+                WithRem(pct > 0 ? string.Create(c, $"闪电抗性降低 {pct}%") : "闪电抗性降低"));
         }
         if (id == "curse_chaos_weakness")
         {
             int pct = Math.Abs(SumStat(Stat.BaseChaosDamageResistancePct));
-            return new("Despair", pct > 0 ? string.Create(c, $"Despair ({pct}%)") : "Despair",
-                WithRem(pct > 0 ? string.Create(c, $"-{pct}% Chaos Resistance") : "Reduced Chaos Resistance"));
+            return new("Despair", pct > 0 ? string.Create(c, $"绝望（{pct}%）") : "绝望",
+                WithRem(pct > 0 ? string.Create(c, $"混沌抗性降低 {pct}%") : "混沌抗性降低"));
         }
         if (id is "curse_punishment" or "curse_newpunishment")
-            return new("Punishment", "Punishment", WithRem("Increased Damage taken on Low Life"));
+            return new("Punishment", "惩戒", WithRem("低血时承受的伤害提高"));
         if (id is "curse_silence" or "curse_aura_silence")
-            return new("Silence", "Silence", WithRem("Cannot cast Spells or Warcries"));
+            return new("Silence", "沉默", WithRem("无法施放法术或战吼"));
         if (id == "player_marked_for_death")
-            return new("MarkedForDeath", "Marked for Death (50%)", WithRem("50% increased Damage taken"));
+            return new("MarkedForDeath", "死亡印记（50%）", WithRem("承受的伤害提高 50%"));
         if (id.StartsWith("curse_", StringComparison.Ordinal))
-            return new("Curse", PrettyId(id["curse_".Length..]), WithRem("Cursed"));
+            return new("Curse", string.Create(c, $"诅咒：{PrettyId(id["curse_".Length..])}"), WithRem("受到诅咒"));
 
         // Hostile Grounds & Hazards
         if (id.Contains("ground_fire", StringComparison.Ordinal) || id.Contains("burning_ground", StringComparison.Ordinal))
-            return new("BurningGround", "Burning Ground", WithRem("Fire damage over time"));
+            return new("BurningGround", "燃烧地面", WithRem("持续火焰伤害"));
         if (id.Contains("caustic", StringComparison.Ordinal))
-            return new("CausticGround", "Caustic Ground", WithRem("Chaos damage over time"));
+            return new("CausticGround", "腐蚀地面", WithRem("持续混沌伤害"));
         if (id.Contains("desecrat", StringComparison.Ordinal))
-            return new("DesecratedGround", "Desecrated Ground", WithRem("Chaos damage over time"));
+            return new("DesecratedGround", "亵渎地面", WithRem("持续混沌伤害"));
         if (id.Contains("chilled_ground", StringComparison.Ordinal) || id.Contains("ground_ice", StringComparison.Ordinal))
         {
             int pct = Math.Abs(SumStat(Stat.ActionSpeedMinusPct));
-            return new("ChilledGround", pct > 0 ? string.Create(c, $"Chilled Ground ({pct}%)") : "Chilled Ground",
-                WithRem(pct > 0 ? string.Create(c, $"{pct}% reduced Action Speed") : "Reduced Action Speed"));
+            return new("ChilledGround", pct > 0 ? string.Create(c, $"冰缓地面（{pct}%）") : "冰缓地面",
+                WithRem(pct > 0 ? string.Create(c, $"行动速度降低 {pct}%") : "行动速度降低"));
         }
         if (id.Contains("shocked_ground", StringComparison.Ordinal) || id.Contains("ground_lightning", StringComparison.Ordinal))
-            return new("ShockedGround", "Shocked Ground", WithRem("Increased Damage taken"));
+            return new("ShockedGround", "感电地面", WithRem("承受伤害提高"));
         if (id.Contains("quicksand", StringComparison.Ordinal) || id.Contains("tar", StringComparison.Ordinal)
             || id.Contains("web", StringComparison.Ordinal) || id.Contains("temporal_bubble", StringComparison.Ordinal)
             || id.Contains("petrif", StringComparison.Ordinal) || id.Contains("tether", StringComparison.Ordinal))
         {
             int slow = Math.Abs(SumStat(Stat.BaseMovementVelocityPlusPct));
-            string label = PrettyId(id);
+            string label = SlowedHazardName(id);
             int recovery = SumStat(Stat.LifeRecoveryRatePlusPct);
-            string effect = slow > 0 ? string.Create(c, $"{slow}% reduced Movement Speed")
-                : recovery < 0 ? string.Create(c, $"{-(long)recovery}% reduced Life Recovery Rate") : "Active debuff";
-            return new("Slowed", slow > 0 ? string.Create(c, $"{label} ({slow}%)") : label,
+            string effect = slow > 0 ? string.Create(c, $"移动速度降低 {slow}%")
+                : recovery < 0 ? string.Create(c, $"生命回复速度降低 {-(long)recovery}%") : "生效中的减益";
+            return new("Slowed", slow > 0 ? string.Create(c, $"{label}（{slow}%）") : label,
                 WithRem(effect));
         }
 
         // Fallback for any other visible PlayerDebuff row
         if (row == 0 || info is { Invisible: true }) return null;
-        string name = id.Length > 0 ? PrettyId(id) : $"Debuff #{row}";
-        return new("Other", stacks > 1 ? string.Create(c, $"{name} x{stacks}") : name, WithRem("Active debuff"));
+        string name = id.Length > 0 ? $"未收录减益：{PrettyId(id)}" : $"减益 #{row}";
+        return new("Other", stacks > 1 ? string.Create(c, $"{name} ×{stacks}") : name, WithRem("生效中的减益"));
     }
+
+    static string TypeName(int index) => (uint)index < (uint)TypeNames.Length ? TypeNames[index] : "";
+
+    static string TypeName(string type) => type switch
+    {
+        "Physical" => TypeNames[0],
+        "Fire" => TypeNames[1],
+        "Cold" => TypeNames[2],
+        "Lightning" => TypeNames[3],
+        "Chaos" => TypeNames[4],
+        _ => type,
+    };
+
+    static string SlowedHazardName(string id) =>
+        id.Contains("quicksand", StringComparison.Ordinal) ? "流沙"
+        : id.Contains("tar", StringComparison.Ordinal) ? "焦油"
+        : id.Contains("web", StringComparison.Ordinal) ? "蛛网"
+        : id.Contains("temporal_bubble", StringComparison.Ordinal) ? "时空泡"
+        : id.Contains("petrif", StringComparison.Ordinal) ? "石化"
+        : id.Contains("tether", StringComparison.Ordinal) ? "束缚"
+        : "减速效果";
 
     static string PrettyId(string id)
     {
@@ -561,13 +583,13 @@ public sealed class DeathRecapMod : IMod, IDisposable
     internal static IEnumerable<string> Describe(DeathRecapNotification r)
     {
         var c = CultureInfo.InvariantCulture;
-        yield return string.Create(c, $"Death Summary: taken {r.TotalDamage:N0} damage in {r.Seconds:0.0} seconds ({r.Hits} hit{(r.Hits == 1 ? "" : "s")})");
-        if (r.TotalDamage == 0 && r.Hits == 0) { yield return "No damage recorded in the last 10 seconds."; yield break; }
-        yield return "Damage taken: " + string.Join(", ", r.Types.Where(t => t.Taken > 0 || t.Mitigated > 0).Select(t =>
-            string.Create(c, $"{t.Type} {t.Taken:N0} ({t.Mitigated:N0} mitigated{(t.OverTime > 0 ? $", {t.OverTime:N0} over time" : "")})")));
+        yield return string.Create(c, $"死亡回顾：在 {r.Seconds:0.0} 秒内承受了 {r.TotalDamage:N0} 点伤害（{r.Hits} 次击中）");
+        if (r.TotalDamage == 0 && r.Hits == 0) { yield return "最近 10 秒内没有记录到伤害。"; yield break; }
+        yield return "承受伤害：" + string.Join("，", r.Types.Where(t => t.Taken > 0 || t.Mitigated > 0).Select(t =>
+            string.Create(c, $"{TypeName(t.Type)} {t.Taken:N0}（减免 {t.Mitigated:N0}{(t.OverTime > 0 ? $"，持续伤害 {t.OverTime:N0}" : "")}）")));
         foreach (var a in r.Attackers)
-            yield return string.Create(c, $"  {a.Name}: {a.Damage:N0} in {a.Hits} hit{(a.Hits == 1 ? "" : "s")} ({Pct(a.Damage, r.TotalDamage)}%)");
-        foreach (var d in r.Debuffs) yield return $"  {d.Name}: {string.Join(", ", d.Lines)}";
+            yield return string.Create(c, $"  {a.Name}：{a.Damage:N0} 点伤害，{a.Hits} 次击中（{Pct(a.Damage, r.TotalDamage)}%）");
+        foreach (var d in r.Debuffs) yield return $"  {d.Name}：{string.Join("，", d.Lines)}";
         yield return r.KillingBlow;
     }
 
