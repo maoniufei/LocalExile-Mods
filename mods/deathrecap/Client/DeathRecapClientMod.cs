@@ -22,7 +22,7 @@ public sealed class DeathRecapClientMod : IClientMod
     const int TitleHeight = 36;
     const int SectionHeader = 32;
     const int TypeRow = 60;
-    const int AttackerRow = 50;
+    const int AttackerRow = 60;
     const int IconSize = 32; // MonsterResistanceIcon* sprites are 32x32
     const int AttackersHeight = SectionHeader + 6 + (DeathRecapProtocol.AttackerRows * AttackerRow) + 6;
     const int SlotSize = 66; // 1.66x larger debuff icon box
@@ -96,7 +96,7 @@ public sealed class DeathRecapClientMod : IClientMod
     const int AttackerSubMaxUnits = 38;
     const int AttackerHeaderMaxUnits = 28;
     const int TypeDotWidth = 220;
-    const int KillingBlowHeight = 28, FooterHeight = 28, CreditHeight = 28;
+    const int KillingBlowHeight = 30, FooterHeight = 28, CreditHeight = 28;
     static int TipHeight(int lines) => TipPadY + TipTitleHeight + (lines > 0 ? TipTitleGap + (lines * TipLineHeight) : 0) + TipBottomPad;
     const float Parked = -100000f;
     const string FooterText = "Alt+D 开关面板    /recap 聊天查看    Alt+Shift+D：光标检查";
@@ -1115,9 +1115,9 @@ public sealed class DeathRecapClientMod : IClientMod
         {
             int ry = attackersTop + (i * AttackerRow);
             // Name left, damage right, then type split and hits: each a single line, nothing wraps.
-            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 2, AttackerNameWidth, 24, "MiddleLeft", "Fonts.Small", Gold);
-            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 14 - AttackerValueWidth, ry + 2, AttackerValueWidth, 24, "MiddleRight", "Fonts.SharpSmall", Gold);
-            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 24, RightWidth - 56, 22, "MiddleLeft", "Fonts.SharpSmall", "rgb( 194, 168, 138 )");
+            Label(sb, "\t", $"attacker_main_{i}", rx + 14, ry + 1, AttackerNameWidth, 28, "MiddleLeft", "Fonts.Small", Gold);
+            Label(sb, "\t", $"attacker_value_{i}", rx + RightWidth - 14 - AttackerValueWidth, ry + 1, AttackerValueWidth, 28, "MiddleRight", "Fonts.SharpSmall", Gold);
+            Label(sb, "\t", $"attacker_sub_{i}", rx + 28, ry + 30, RightWidth - 56, 28, "MiddleLeft", "Fonts.SharpSmall", "rgb( 194, 168, 138 )");
         }
         sb.AppendLine("\tbegin Frame");
         sb.AppendLine("\t\tid = attacker_scroll_track;");
