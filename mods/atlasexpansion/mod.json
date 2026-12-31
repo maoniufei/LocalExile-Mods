@@ -3,7 +3,7 @@
   "name": "异界天赋树扩展",
   "description": "可展开的环形异界天赋树窗口（各预设共享异界天赋点），包含完整的熔炉锻造分支、惊喜熔炉基石天赋与公开分支 API。内置可选的 LECE 原生界面与 /atlasexp 命令。适用于官方 LocalExile main（0.8.0-beta+）。",
   "author": "marshmellion",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "kind": "feature",
   "depends": [
     "Game",

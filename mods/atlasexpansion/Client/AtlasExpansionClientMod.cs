@@ -69,6 +69,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
     ILabel? _selHeaderLabel;
     ILabel? _hintLabel;
     readonly ILabel?[] _selLineLabels = new ILabel?[MaxInspectorLines];
+    readonly Dictionary<string, float> _plateWidthCache = new(StringComparer.Ordinal);
     string? _lastSyncedToggleKey;
     float _canvasW, _canvasH, _baseMidX, _baseMidY;
     float _statsW = 1048f, _hintW = 1228f;
@@ -572,7 +573,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
             return;
         }
 
-        const float bw = 280f, bh = 44f;
+        const float bw = 220f, bh = 42f;
         if (_hudBtnWin is not { IsOpen: true })
         {
             try
@@ -632,7 +633,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         {
             float screenW = ScreenWidth();
             const float screenH = 1600f;
-            float x = screenW - 544.4f;
+            float x = screenW - 484.4f;
             float cx = x - (screenW - bw) / 2f;
             float cy = 112f - (screenH - bh) / 2f;
             if (!(Math.Abs(_hudBtnSetX - cx) < 0.5f && Math.Abs(_hudBtnSetY - cy) < 0.5f))
@@ -649,8 +650,9 @@ public sealed class AtlasExpansionClientMod : IClientMod
                 if (avail > 0)
                 {
                     string candidate = $"异界扩展 +{avail} 点";
-                    label = MeasureText(candidate, 32f) <= bw - 16f ? candidate : $"异界扩展 +{avail}";
-                    if (MeasureText(label, 32f) > bw - 16f) label = "异界扩展";
+                    string compact = $"异界扩展 +{avail}";
+                    if (FitsControlWidth(face, candidate, bw - 16f, 32f)) label = candidate;
+                    else if (FitsControlWidth(face, compact, bw - 16f, 32f)) label = compact;
                 }
                 if (face.Text != label) face.Text = label;
             }
@@ -674,7 +676,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         return (dr, dg, db);
     }
 
-    void BuildPersistentTreeWindow(IClientContext ctx, IUiControl hud)
+    void BuildPersistentTreeWindow(IClientContext ctx, IUiControl hud, bool plateMeasurePassDone = false)
     {
         DisposeTreeWindow();
         _open = true;
@@ -879,9 +881,10 @@ public sealed class AtlasExpansionClientMod : IClientMod
         foreach (var (node, branchName) in allNodes.Values)
         {
             float sz = NodeMedallionSize(node.Kind);
-            string plateText = Clean(node.Name);
-            if (node.Cost > 1) plateText = Clean($"{node.Name} ({node.Cost} 点)");
-            float plateW = MathF.Round(Math.Clamp(MeasureText(plateText, PlateFontSize) + 24f, 108f, 340f));
+            string plateText = PlateText(node);
+            float plateW = _plateWidthCache.TryGetValue(plateText, out float fittedPlateW)
+                ? fittedPlateW
+                : MathF.Round(Math.Clamp(MeasureText(plateText, PlateFontSize) + 24f, 108f, 340f));
             const float plateH = PlateH;
             float wrapW = MathF.Max(sz + 14f, plateW);
             float wrapH = sz + 14f + plateH;
@@ -955,10 +958,10 @@ public sealed class AtlasExpansionClientMod : IClientMod
             sb.AppendLine("\t\t\t\tpixel_border_colour = rgb( 98, 86, 68 );");
             sb.AppendLine("\t\t\t\tbegin Label");
             sb.AppendLine($"\t\t\t\t\tid = ae_lbl_{node.Id};");
-            sb.AppendLine("\t\t\t\t\tlocation = 10, 2;");
-            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\t\t\tsize = {plateW - 14:0}, {plateH - 4:0};");
+            sb.AppendLine("\t\t\t\t\tlocation = 0, 2;");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\t\t\tsize = {plateW:0}, {plateH - 4:0};");
             sb.AppendLine("\t\t\t\t\tauto_size = false;");
-            sb.AppendLine("\t\t\t\t\ttext_align = MiddleLeft;");
+            sb.AppendLine("\t\t\t\t\ttext_align = MiddleCentre;");
             sb.AppendLine("\t\t\t\t\tfont = Fonts.Normal;");
             sb.AppendLine("\t\t\t\t\tforeground_colour = rgb( 236, 222, 192 );");
             sb.AppendLine("\t\t\t\t\toutline_colour = rgb( 0, 0, 0 );");
@@ -1069,6 +1072,14 @@ public sealed class AtlasExpansionClientMod : IClientMod
         for (int i = 0; i < MaxInspectorLines; i++)
             _selLineLabels[i] = win.Find<ILabel>($"ae_sel_line_{i}");
 
+        // Nameplates hug the rendered glyphs: the first pass uses a conservative estimate, then the
+        // native labels report the exact width for this font/shim and the window is rebuilt once.
+        if (!plateMeasurePassDone && MeasureNameplateWidths(win, pendingNodes))
+        {
+            BuildPersistentTreeWindow(ctx, hud, plateMeasurePassDone: true);
+            return;
+        }
+
         // Wire persistent header, zoom, & pan buttons (zero rebuilds on click!)
         if (win.Find<IButton>("ae_btn_close_btn") is { } closeBtn)
             closeBtn.Clicked += HideTreeWindow;
@@ -1144,6 +1155,38 @@ public sealed class AtlasExpansionClientMod : IClientMod
         }
 
         CalibrateCanvasTransform();
+    }
+
+    static string PlateText(NodeDefMsg node)
+    {
+        string plateText = Clean(node.Name);
+        return node.Cost > 1 ? Clean($"{node.Name} ({node.Cost} 点)") : plateText;
+    }
+
+    bool MeasureNameplateWidths(IUiWindow win, List<(string Id, NodeDefMsg Node, string BranchName, float Sz, float WrapX, float WrapY, float WrapW, float WrapH)> nodes)
+    {
+        bool changed = false;
+        foreach (var (id, node, _, _, _, _, _, _) in nodes)
+        {
+            string plateText = PlateText(node);
+            ILabel? label;
+            try { label = win.Find<ILabel>($"ae_lbl_{id}"); }
+            catch { label = null; }
+            if (label is null) continue;
+            UiSize measured;
+            try { measured = label.MeasureText(plateText); }
+            catch { continue; }
+            if (!(measured.Width > 0f)) continue;
+
+            // Symmetric 12px side padding; the full-width, MiddleCentre label keeps the text centred.
+            float fitted = MathF.Round(Math.Clamp(MathF.Ceiling(measured.Width) + 24f, 108f, 340f));
+            if (!_plateWidthCache.TryGetValue(plateText, out float previous) || MathF.Abs(previous - fitted) > 0.01f)
+            {
+                _plateWidthCache[plateText] = fitted;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     void CalibrateCanvasTransform()
@@ -1465,6 +1508,21 @@ public sealed class AtlasExpansionClientMod : IClientMod
             else width += em * 0.34f;
         }
         return width;
+    }
+
+    /// <summary>Uses the native control's own text style when available, else the conservative estimate.</summary>
+    static bool FitsControlWidth(IUiControl? control, string text, float maxWidth, float em)
+    {
+        if (control is not null)
+        {
+            try
+            {
+                UiSize measured = control.MeasureText(text);
+                if (measured.Width > 0f) return measured.Width <= maxWidth;
+            }
+            catch { }
+        }
+        return MeasureText(text, em) <= maxWidth;
     }
 
     /// <summary>Clips display text to a width budget and appends an ellipsis when needed.</summary>

@@ -2,6 +2,11 @@
 
 All notable changes to **Atlas Tree Expansion** are documented in this file.
 
+## [2.0.3] - 2026-12-31
+
+- Layout follow-up from in-game screenshots: the LECE `异界扩展` HUD button is back to 220x42 at the original right-hand anchor so it matches and lines up with the stock button above it.
+- Node nameplates now use the native label's measured text width (24px symmetric side padding, 108-340px clamp) and a full-width `MiddleCentre` label, so the frame hugs the text and the text stays centered.
+
 ## [2.0.2] - 2026-12-31
 
 - Simplified Chinese personal localization: server chat/toast replies, node and branch names/effects, settings labels, mod metadata and documentation, plus the LECE client window, tooltips and keybind description.
