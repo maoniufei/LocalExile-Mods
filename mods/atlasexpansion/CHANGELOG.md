@@ -2,6 +2,11 @@
 
 All notable changes to **Atlas Tree Expansion** are documented in this file.
 
+## [2.0.2] - 2026-12-31
+
+- Simplified Chinese personal localization: server chat/toast replies, node and branch names/effects, settings labels, mod metadata and documentation, plus the LECE client window, tooltips and keybind description.
+- Chinese layout adaptation: display-width measurement and clipping for dynamic text, taller nameplates/inspector rows, resized header/footer and HUD toggle button so Chinese text stays inside its borders.
+
 ## [2.0.1] - 2026-12-16
 
 - Added customizable `keybinds.toggle` setting in Waypoint (`Ctrl+Shift+G` by default), synced live to the LECE client UI and toggle-hint footer.

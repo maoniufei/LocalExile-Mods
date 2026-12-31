@@ -6,45 +6,45 @@
       "default": 20,
       "min": 1,
       "max": 100,
-      "label": "Crucible unlock node: base Forge spawn chance in maps (%)",
-      "description": "Base chance for Maps to contain a Crucible Forge in non-Crucible leagues once Awakened Crucible is allocated."
+      "label": "熔炉解锁节点：地图中熔炉锻造的基础出现几率（%）",
+      "description": "分配觉醒熔炉后，在非熔炉联盟中地图包含熔炉锻造的基础几率。"
     },
     "excitingKeystoneCost": {
       "type": "integer",
       "default": 10,
       "min": 1,
       "max": 30,
-      "label": "Crucible of Excitement keystone cost (Atlas Passive Points)",
-      "description": "Number of Atlas Passive Points required to allocate the Exciting Items Crucible keystone."
+      "label": "惊喜熔炉基石天赋消耗（异界天赋点）",
+      "description": "分配惊喜装备的熔炉基石天赋所需的异界天赋点数量。"
     },
     "excitingModChancePerNode": {
       "type": "integer",
       "default": 18,
       "min": 1,
       "max": 50,
-      "label": "Chance per Crucible node to forge an Exciting modifier (%)",
-      "description": "Vanilla Crucible modifiers always stay the primary pool; this controls how often a node mutates into a tiered Exciting Crucible modifier when Crucible of Excitement is allocated."
+      "label": "每个熔炉节点锻造出惊喜词缀的几率（%）",
+      "description": "原生熔炉词缀始终是主要池；此设置控制分配惊喜熔炉后，节点转化为分阶惊喜熔炉词缀的频率。"
     },
     "excitingMaxNodesPerTree": {
       "type": "integer",
       "default": 2,
       "min": 1,
       "max": 4,
-      "label": "Maximum Exciting Crucible modifiers per weapon/shield tree",
-      "description": "Caps how many nodes on a single tree can become Exciting Crucible modifiers so vanilla Crucible nodes remain the majority."
+      "label": "每棵武器/盾牌天赋树最多的惊喜熔炉词缀数量",
+      "description": "限制单棵天赋树上可变为惊喜熔炉词缀的节点数量，使原生熔炉节点仍占多数。"
     },
     "keybinds": {
       "type": "group",
-      "label": "Keybinds (LECE)",
-      "description": "Customize Atlas Tree Expansion's LECE hotkey (synced live in-game). Leave blank to unbind.",
+      "label": "快捷键（LECE）",
+      "description": "自定义异界天赋树扩展的 LECE 快捷键（游戏内实时同步）。留空则取消绑定。",
       "settings": {
         "toggle": {
           "type": "text",
           "default": "Ctrl+Shift+G",
           "minLength": 0,
           "maxLength": 40,
-          "label": "Toggle Atlas Tree Expansion",
-          "description": "Examples: Ctrl+Shift+G, F11, Alt+G. Leave blank to unbind.",
+          "label": "打开/关闭异界天赋树扩展",
+          "description": "示例：Ctrl+Shift+G、F11、Alt+G。留空则取消绑定。",
           "applies": "now"
         }
       }

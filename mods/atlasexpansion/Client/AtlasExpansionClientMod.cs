@@ -18,8 +18,12 @@ public sealed class AtlasExpansionClientMod : IClientMod
     const float BaseScaleX = 2.45f;
     const float BaseScaleY = 2.10f;
     const float HeaderH = 104f;
-    const float FooterH = 214f;
+    const float FooterH = 252f;
     const int MaxInspectorLines = 6;
+    const float PlateFontSize = 28f;
+    const float PlateH = 34f;
+    const float InspectorLineH = 30f;
+    const float InspectorLineStep = 30f;
 
     IClientContext? _ctx;
     bool _unloading;
@@ -67,6 +71,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
     readonly ILabel?[] _selLineLabels = new ILabel?[MaxInspectorLines];
     string? _lastSyncedToggleKey;
     float _canvasW, _canvasH, _baseMidX, _baseMidY;
+    float _statsW = 1048f, _hintW = 1228f;
     float _baseScaleX = BaseScaleX, _baseScaleY = BaseScaleY;
     float _posScaleX = 1f, _posScaleY = 1f;
     bool _posCentered = true;
@@ -116,7 +121,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
     sealed class TreeSummaryMsg
     {
         public int Preset { get; set; }
-        public string PresetName { get; set; } = "Atlas Tree 1";
+        public string PresetName { get; set; } = "异界天赋树 1";
         public int TotalPoints { get; set; }
         public int VanillaSpent { get; set; }
         public int ExpansionSpent { get; set; }
@@ -124,7 +129,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         public int RespecPoints { get; set; }
         public string[] Allocated { get; set; } = [];
         public string[] BranchIds { get; set; } = [];
-        public string HubName { get; set; } = "Atlas Nexus";
+        public string HubName { get; set; } = "异界枢纽";
         public string[] HubLines { get; set; } = [];
         public string Toast { get; set; } = "";
         public string? ToggleKeybind { get; set; }
@@ -172,7 +177,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         {
             context.TrackDisposable(game.Input.Keybinds.Register(
                 "atlasexpansion.toggle",
-                "Atlas Tree Expansion: Open / Close",
+                "异界天赋树扩展：打开/关闭",
                 chord,
                 ToggleTreeWindow,
                 allowWhenTextInputFocused: false,
@@ -236,7 +241,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         {
             if (!string.IsNullOrWhiteSpace(msg.Toast))
             {
-                try { ctx.Game.Toasts.Show("Atlas Expansion", msg.Toast, ToastSeverity.Info, TimeSpan.FromSeconds(4)); }
+                try { ctx.Game.Toasts.Show("异界扩展", msg.Toast, ToastSeverity.Info, TimeSpan.FromSeconds(4)); }
                 catch { }
             }
             string? toggleKeybind = msg.ToggleKeybind;
@@ -567,7 +572,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
             return;
         }
 
-        const float bw = 220f, bh = 42f;
+        const float bw = 280f, bh = 44f;
         if (_hudBtnWin is not { IsOpen: true })
         {
             try
@@ -592,7 +597,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
                     		id = btn;
                     		location = 0, 0;
                     		size = {bw}, {bh};
-                    		text = "Atlas Expansion";
+                    	text = "异界扩展";
                     	end
                     end
 
@@ -627,7 +632,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         {
             float screenW = ScreenWidth();
             const float screenH = 1600f;
-            float x = screenW - 484.4f;
+            float x = screenW - 544.4f;
             float cx = x - (screenW - bw) / 2f;
             float cy = 112f - (screenH - bh) / 2f;
             if (!(Math.Abs(_hudBtnSetX - cx) < 0.5f && Math.Abs(_hudBtnSetY - cy) < 0.5f))
@@ -640,7 +645,13 @@ public sealed class AtlasExpansionClientMod : IClientMod
             {
                 int avail;
                 lock (_stateLock) avail = _summary.AvailablePoints;
-                string label = avail > 0 ? $"Atlas+ ({avail} pts)" : "Atlas Expansion";
+                string label = "异界扩展";
+                if (avail > 0)
+                {
+                    string candidate = $"异界扩展 +{avail} 点";
+                    label = MeasureText(candidate, 32f) <= bw - 16f ? candidate : $"异界扩展 +{avail}";
+                    if (MeasureText(label, 32f) > bw - 16f) label = "异界扩展";
+                }
                 if (face.Text != label) face.Text = label;
             }
             if (!hw.Visible) hw.Visible = true;
@@ -679,6 +690,8 @@ public sealed class AtlasExpansionClientMod : IClientMod
         float canvasH = winH - canvasY - FooterH - pad - 10f;
         _canvasW = canvasW;
         _canvasH = canvasH;
+        _statsW = MathF.Max(800f, (winW - pad * 2f) - 720f);
+        _hintW = canvasW - 550f;
 
         TreeSummaryMsg summary;
         List<BranchDefMsg> branches;
@@ -695,16 +708,16 @@ public sealed class AtlasExpansionClientMod : IClientMod
         var hub = new NodeDefMsg
         {
             Id = "atlas_core",
-            Name = string.IsNullOrWhiteSpace(summary.HubName) ? "Atlas Nexus" : summary.HubName,
+            Name = string.IsNullOrWhiteSpace(summary.HubName) ? "异界枢纽" : summary.HubName,
             Kind = 0,
             Cost = 0,
             X = 0f,
             Y = 0f,
             Links = [],
-            Lines = summary.HubLines.Length > 0 ? summary.HubLines : ["The center of the Expanded Atlas.", "Branches radiate outward from here."],
+            Lines = summary.HubLines.Length > 0 ? summary.HubLines : ["扩展异界图鉴的中心。", "分支由此向外延伸。"],
             Accent = "D4AF37",
         };
-        allNodes[hub.Id] = (hub, "Core");
+        allNodes[hub.Id] = (hub, "核心");
         foreach (var b in branches)
             foreach (var n in b.Nodes)
                 allNodes[n.Id] = (n, b.Name);
@@ -775,17 +788,17 @@ public sealed class AtlasExpansionClientMod : IClientMod
         sb.AppendLine();
         sb.AppendLine("\t\tbegin Label");
         sb.AppendLine("\t\t\tid = ae_title;");
-        sb.AppendLine("\t\t\tlocation = 24, 10;");
-        sb.AppendLine("\t\t\tsize = 900, 42;");
+        sb.AppendLine("\t\t\tlocation = 24, 6;");
+        sb.AppendLine("\t\t\tsize = 900, 46;");
         sb.AppendLine("\t\t\tauto_size = false;");
         sb.AppendLine("\t\t\ttext_align = MiddleLeft;");
         sb.AppendLine("\t\t\tfont = Fonts.LargeSC;");
         sb.AppendLine("\t\t\tforeground_colour = rgb( 238, 202, 130 );");
         sb.AppendLine("\t\t\toutline_colour = rgb( 0, 0, 0 );");
-        sb.AppendLine("\t\t\ttext = \"ATLAS TREE EXPANSION\";");
+        sb.AppendLine("\t\t\ttext = \"异界天赋树扩展\";");
         sb.AppendLine("\t\tend");
         sb.AppendLine();
-        float statsW = MathF.Max(800f, headerW - 720f);
+        float statsW = _statsW;
         sb.AppendLine("\t\tbegin Label");
         sb.AppendLine("\t\t\tid = ae_stats;");
         sb.AppendLine("\t\t\tlocation = 24, 58;");
@@ -799,11 +812,11 @@ public sealed class AtlasExpansionClientMod : IClientMod
         sb.AppendLine("\t\tend");
         sb.AppendLine();
 
-        AppendButton(sb, "ae_btn_mode", headerW - 686f, 28f, 290f, 48f, "Mode: ALLOCATE",
+        AppendButton(sb, "ae_btn_mode", headerW - 686f, 28f, 290f, 48f, "模式：分配",
             "argb( 240, 28, 44, 34 )", "rgb( 148, 188, 132 )");
-        AppendButton(sb, "ae_btn_refund_all", headerW - 382f, 28f, 218f, 48f, "Refund All",
+        AppendButton(sb, "ae_btn_refund_all", headerW - 382f, 28f, 218f, 48f, "全部撤销",
             "argb( 240, 44, 22, 18 )", "rgb( 172, 98, 72 )");
-        AppendButton(sb, "ae_btn_close", headerW - 150f, 28f, 130f, 48f, "Close",
+        AppendButton(sb, "ae_btn_close", headerW - 150f, 28f, 130f, 48f, "关闭",
             "argb( 240, 38, 28, 22 )", "rgb( 182, 140, 80 )");
         sb.AppendLine("\tend");
         sb.AppendLine();
@@ -866,9 +879,10 @@ public sealed class AtlasExpansionClientMod : IClientMod
         foreach (var (node, branchName) in allNodes.Values)
         {
             float sz = NodeMedallionSize(node.Kind);
-            string plateText = node.Cost > 1 ? Clean($"{node.Name} ({node.Cost} pts)") : Clean(node.Name);
-            float plateW = MathF.Round(Math.Clamp(plateText.Length * 10.6f + 20f, 108f, 286f));
-            const float plateH = 26f;
+            string plateText = Clean(node.Name);
+            if (node.Cost > 1) plateText = Clean($"{node.Name} ({node.Cost} 点)");
+            float plateW = MathF.Round(Math.Clamp(MeasureText(plateText, PlateFontSize) + 24f, 108f, 340f));
+            const float plateH = PlateH;
             float wrapW = MathF.Max(sz + 14f, plateW);
             float wrapH = sz + 14f + plateH;
             float cx = baseOriginX + node.X * _baseScaleX;
@@ -959,22 +973,22 @@ public sealed class AtlasExpansionClientMod : IClientMod
         // Hint text in bottom-left of canvas
         sb.AppendLine("\t\tbegin Label");
         sb.AppendLine("\t\t\tid = ae_hint;");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tlocation = 18, {canvasH - 36:0};");
-        sb.AppendLine("\t\t\tsize = 980, 26;");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tlocation = 18, {canvasH - 44:0};");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {MathF.Max(200f, canvasW - 550f):0}, 32;");
         sb.AppendLine("\t\t\tauto_size = false;");
         sb.AppendLine("\t\t\ttext_align = MiddleLeft;");
         sb.AppendLine("\t\t\tfont = Fonts.Normal;");
         sb.AppendLine("\t\t\tforeground_colour = rgb( 150, 144, 136 );");
         sb.AppendLine("\t\t\toutline_colour = rgb( 0, 0, 0 );");
-        sb.AppendLine($"\t\t\ttext = \"{Clean(BuildHintText())}\";");
+        sb.AppendLine($"\t\t\ttext = \"{Clean(ClipToWidth(BuildHintText(), MathF.Max(200f, _hintW), 28f))}\";");
         sb.AppendLine("\t\tend");
 
         // Zoom + Pan toolbar cleanly aligned in bottom-right of canvas
         float tbY = canvasH - 46f;
-        AppendButton(sb, "ae_zoom_out", canvasW - 498f, tbY, 40f, 36f, "-", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
-        AppendButton(sb, "ae_zoom_reset", canvasW - 452f, tbY, 74f, 36f, "100%", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
-        AppendButton(sb, "ae_zoom_in", canvasW - 372f, tbY, 40f, 36f, "+", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
-        AppendButton(sb, "ae_pan_center", canvasW - 314f, tbY, 96f, 36f, "Center", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
+        AppendButton(sb, "ae_zoom_out", canvasW - 524f, tbY, 44f, 36f, "-", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
+        AppendButton(sb, "ae_zoom_reset", canvasW - 474f, tbY, 88f, 36f, "100%", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
+        AppendButton(sb, "ae_zoom_in", canvasW - 380f, tbY, 44f, 36f, "+", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
+        AppendButton(sb, "ae_pan_center", canvasW - 320f, tbY, 96f, 36f, "居中", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
         AppendButton(sb, "ae_pan_left", canvasW - 206f, tbY, 44f, 36f, "<", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
         AppendButton(sb, "ae_pan_up", canvasW - 156f, tbY, 44f, 36f, "^", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
         AppendButton(sb, "ae_pan_down", canvasW - 106f, tbY, 44f, 36f, "v", "argb( 230, 24, 20, 18 )", "rgb( 132, 102, 62 )", indent: "\t\t");
@@ -992,8 +1006,8 @@ public sealed class AtlasExpansionClientMod : IClientMod
         sb.AppendLine();
         sb.AppendLine("\t\tbegin Label");
         sb.AppendLine("\t\t\tid = ae_sel_header;");
-        sb.AppendLine("\t\t\tlocation = 24, 12;");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {canvasW - 48:0}, 30;");
+        sb.AppendLine("\t\t\tlocation = 24, 8;");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {canvasW - 48:0}, 36;");
         sb.AppendLine("\t\t\tauto_size = false;");
         sb.AppendLine("\t\t\ttext_align = MiddleLeft;");
         sb.AppendLine("\t\t\tfont = Fonts.NormalSC;");
@@ -1004,7 +1018,7 @@ public sealed class AtlasExpansionClientMod : IClientMod
         sb.AppendLine();
         sb.AppendLine("\t\tbegin Frame");
         sb.AppendLine("\t\t\tid = ae_sel_divider;");
-        sb.AppendLine("\t\t\tlocation = 24, 46;");
+        sb.AppendLine("\t\t\tlocation = 24, 48;");
         sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {canvasW - 48:0}, 2;");
         sb.AppendLine("\t\t\tmouse_enabled = false;");
         sb.AppendLine("\t\t\tbackground_colour = argb( 160, 148, 114, 64 );");
@@ -1014,8 +1028,8 @@ public sealed class AtlasExpansionClientMod : IClientMod
         {
             sb.AppendLine("\t\tbegin Label");
             sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tid = ae_sel_line_{i};");
-            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tlocation = 28, {56 + i * 25};");
-            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {canvasW - 56:0}, 23;");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tlocation = 28, {56 + i * 30};");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"\t\t\tsize = {canvasW - 56:0}, {InspectorLineH:0};");
             sb.AppendLine("\t\t\tauto_size = false;");
             sb.AppendLine("\t\t\ttext_align = MiddleLeft;");
             sb.AppendLine("\t\t\tfont = Fonts.Normal;");
@@ -1177,8 +1191,8 @@ public sealed class AtlasExpansionClientMod : IClientMod
     {
         KeyChord? chord = _ctx?.Game.Input.Keybinds.GetBinding("atlasexpansion.toggle");
         return chord is { IsEmpty: false } active
-            ? $"Click any node to Allocate / Inspect  |  Hover for full tooltip  |  {active} to toggle"
-            : "Click any node to Allocate / Inspect  |  Hover for full tooltip";
+            ? $"点击节点即可分配/查看  |  悬停查看完整提示  |  {active} 开关"
+            : "点击节点即可分配/查看  |  悬停查看完整提示";
     }
 
     void RefreshTreeStateInPlace()
@@ -1191,23 +1205,25 @@ public sealed class AtlasExpansionClientMod : IClientMod
 
         if (_hintLabel is { } hl)
         {
-            string hintText = BuildHintText();
+            string hintText = ClipToWidth(BuildHintText(), MathF.Max(200f, _hintW), 28f);
             if (hl.Text != hintText) hl.Text = hintText;
         }
 
         if (_statsLabel is { } sl)
         {
-            string statusText = Clean($"{summary.PresetName}   |   Available Atlas Points: {summary.AvailablePoints}   |   Expansion Spent: {summary.ExpansionSpent}   |   Orbs of Unmaking: {summary.RespecPoints}");
+            string presetName = ClipToWidth(summary.PresetName ?? "", 180f, 28f);
+            string statusText = Clean($"{presetName} | 可用点数 {summary.AvailablePoints} | 已投入 {summary.ExpansionSpent} | 撤销石 {summary.RespecPoints}");
+            statusText = ClipToWidth(statusText, MathF.Max(200f, _statsW - 8f), 28f);
             if (sl.Text != statusText) sl.Text = statusText;
         }
         if (_modeBtn is { } mb)
         {
-            string modeLabel = _refundMode ? "Mode: REFUND (-1 Unmaking)" : "Mode: ALLOCATE";
+            string modeLabel = _refundMode ? "模式：撤销 (-1)" : "模式：分配";
             if (mb.Text != modeLabel) mb.Text = modeLabel;
         }
         if (_refundAllBtn is { } rb)
         {
-            string refLabel = _refundAllArmed ? "Confirm Refund All?" : "Refund All";
+            string refLabel = _refundAllArmed ? "确认撤销？" : "全部撤销";
             if (rb.Text != refLabel) rb.Text = refLabel;
         }
 
@@ -1246,15 +1262,15 @@ public sealed class AtlasExpansionClientMod : IClientMod
             var sel = selView.Node;
             bool selAlloc = allocated.Contains(sel.Id);
             bool selReach = !selAlloc && IsReachable(sel.Id, allocated);
-            string selKindName = sel.Kind switch { 0 => "Hub", 2 => "Notable", 3 => "Keystone", _ => "Passive" };
-            string selStatus = sel.Kind == 0 ? "Origin"
-                : selAlloc ? (_refundMode ? "Allocated - Click to REFUND (-1 Orb of Unmaking)" : "Allocated")
-                : selReach ? (summary.AvailablePoints >= sel.Cost ? $"Available - Click to ALLOCATE (-{sel.Cost} pt{(sel.Cost == 1 ? "" : "s")})" : $"Need {sel.Cost} Atlas Passive Points (have {summary.AvailablePoints})")
-                : "Locked - Allocate a connected node first";
+            string selKindName = sel.Kind switch { 0 => "枢纽", 2 => "核心天赋", 3 => "基石天赋", _ => "小型天赋" };
+            string selStatus = sel.Kind == 0 ? "起始点"
+                : selAlloc ? (_refundMode ? "已分配 - 点击撤销（-1 撤销石）" : "已分配")
+                : selReach ? (summary.AvailablePoints >= sel.Cost ? $"可分配 - 点击分配（-{sel.Cost} 异界天赋点）" : $"需要 {sel.Cost} 异界天赋点（当前 {summary.AvailablePoints}）")
+                : "未解锁 - 请先分配相连的节点";
 
             if (_selHeaderLabel is { } sh)
             {
-                string hdr = Clean($"{sel.Name}   [{selView.BranchName} {selKindName}]   -   {selStatus}");
+                string hdr = Clean(ClipToWidth($"{sel.Name}   [{selView.BranchName} {selKindName}]   -   {selStatus}", MathF.Max(200f, _canvasW - 56f), 33f));
                 if (sh.Text != hdr) sh.Text = hdr;
             }
             for (int i = 0; i < MaxInspectorLines; i++)
@@ -1382,24 +1398,24 @@ public sealed class AtlasExpansionClientMod : IClientMod
     TooltipContent BuildNodeTooltip(NodeDefMsg node, string branchName, HashSet<string> allocated, TreeSummaryMsg summary, bool reachable)
     {
         bool isAlloc = allocated.Contains(node.Id);
-        string kindName = node.Kind switch { 0 => "Atlas Hub", 2 => "Notable", 3 => "Keystone", _ => "Small Passive" };
+        string kindName = node.Kind switch { 0 => "异界枢纽", 2 => "核心天赋", 3 => "基石天赋", _ => "小型天赋" };
         var lines = new List<TooltipLine>
         {
-            new($"{branchName} — {kindName}  |  Cost: {node.Cost} Atlas Passive Point{(node.Cost == 1 ? "" : "s")}", "#D8B878"),
+            new($"{branchName} — {kindName}  |  消耗：{node.Cost} 异界天赋点", "#D8B878"),
         };
         foreach (string line in node.Lines)
             lines.Add(new TooltipLine(line, "#AACCFF"));
 
         if (node.Kind == 0)
-            lines.Add(new TooltipLine("Always allocated (center hub).", "#D4AF37"));
+            lines.Add(new TooltipLine("始终已分配（中心枢纽）。", "#D4AF37"));
         else if (isAlloc)
-            lines.Add(new TooltipLine(_refundMode ? "Click to Refund (-1 Orb of Unmaking)" : "Allocated (switch to Refund mode to unallocate)", "#80E080"));
+            lines.Add(new TooltipLine(_refundMode ? "点击撤销（-1 撤销石）" : "已分配（切换到撤销模式可取消分配）", "#80E080"));
         else if (reachable && summary.AvailablePoints >= node.Cost)
-            lines.Add(new TooltipLine($"Click to Allocate (-{node.Cost} Atlas Passive Point{(node.Cost == 1 ? "" : "s")})", "#FFD86B"));
+            lines.Add(new TooltipLine($"点击分配（-{node.Cost} 异界天赋点）", "#FFD86B"));
         else if (reachable)
-            lines.Add(new TooltipLine($"Need {node.Cost} Atlas Passive Points (have {summary.AvailablePoints})", "#FF7070"));
+            lines.Add(new TooltipLine($"需要 {node.Cost} 异界天赋点（当前 {summary.AvailablePoints}）", "#FF7070"));
         else
-            lines.Add(new TooltipLine("Locked — allocate a connected passive first.", "#A0A0A8"));
+            lines.Add(new TooltipLine("未解锁 — 请先分配一个相连的天赋。", "#A0A0A8"));
 
         ItemRarity rarity = node.Kind switch
         {
@@ -1421,15 +1437,51 @@ public sealed class AtlasExpansionClientMod : IClientMod
 
     static string NodeBadge(NodeDefMsg node, bool isAlloc)
     {
-        if (node.Kind == 0) return "HUB";
-        if (node.Kind == 3) return isAlloc ? "KEY*" : $"{node.Cost} PT";
-        if (node.Kind == 2) return isAlloc ? "[*]" : (node.Cost > 1 ? $"{node.Cost} PT" : "+");
+        if (node.Kind == 0) return "枢纽";
+        if (node.Kind == 3) return isAlloc ? "已启" : $"{node.Cost}点";
+        if (node.Kind == 2) return isAlloc ? "★" : (node.Cost > 1 ? $"{node.Cost}点" : "+");
         if (isAlloc) return "*";
         string n = node.Name ?? "";
         if (n.EndsWith(" III", StringComparison.Ordinal)) return "III";
         if (n.EndsWith(" II", StringComparison.Ordinal)) return "II";
         if (n.EndsWith(" I", StringComparison.Ordinal)) return "I";
         return node.Cost > 1 ? $"{node.Cost}" : "+";
+    }
+
+    /// <summary>Conservative ink-width estimate for the native Chinese UI font used by this window.</summary>
+    static float MeasureText(string? text, float em)
+    {
+        if (string.IsNullOrEmpty(text)) return 0f;
+        float width = 0f;
+        foreach (char c in text)
+        {
+            if (c >= 0x2E80 || (c >= 0xFF00 && c <= 0xFFEF) || c == '★' || c == '…' || c == '—') width += em;
+            else if (c == ' ') width += em * 0.34f;
+            else if (c >= '0' && c <= '9') width += em * 0.57f;
+            else if (c >= 'A' && c <= 'Z') width += em * 0.85f;
+            else if (c >= 'a' && c <= 'z') width += em * 0.75f;
+            else if (c == '%') width += em * 0.75f;
+            else if (c is '+' or '<' or '>' or '*' or '=') width += em * 0.48f;
+            else width += em * 0.34f;
+        }
+        return width;
+    }
+
+    /// <summary>Clips display text to a width budget and appends an ellipsis when needed.</summary>
+    static string ClipToWidth(string? text, float maxWidth, float em)
+    {
+        text ??= "";
+        if (MeasureText(text, em) <= maxWidth) return text;
+        const string ellipsis = "…";
+        if (MeasureText(ellipsis, em) > maxWidth) return "";
+        int lo = 0, hi = text.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            if (MeasureText(text[..mid] + ellipsis, em) <= maxWidth) lo = mid;
+            else hi = mid - 1;
+        }
+        return text[..lo].TrimEnd() + ellipsis;
     }
 
     static void AppendButton(StringBuilder sb, string id, float x, float y, float w, float h, string text, string bg, string border, string indent = "\t\t")

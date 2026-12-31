@@ -1,9 +1,9 @@
 {
   "id": "atlasexpansion",
-  "name": "Atlas Tree Expansion",
-  "description": "Adds an expandable radial Atlas Passive Tree window with a full Crucible Forge branch, Exciting Crucible Keystone, and public branch API. Expansion nodes share your real Atlas Passive Points per preset and refund with Orbs of Unmaking.",
+  "name": "异界天赋树扩展",
+  "description": "可展开的环形异界天赋树窗口（各预设共享异界天赋点），包含完整的熔炉锻造分支、惊喜熔炉基石天赋与公开分支 API。内置可选的 LECE 原生界面与 /atlasexp 命令。适用于官方 LocalExile main（0.8.0-beta+）。",
   "author": "marshmellion",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "kind": "feature",
   "depends": [
     "Game",
@@ -33,37 +33,37 @@
   "recommended": [
     {
       "id": "excitingitems",
-      "reason": "Unlocks the 10-point Exciting Crucible Keystone on the Crucible branch for tiered Exciting Unique Crucible modifiers."
+      "reason": "在熔炉分支解锁 10 点惊喜熔炉基石天赋，可锻造分阶的惊喜熔炉词缀。"
     },
     {
       "id": "crucible",
-      "reason": "Adds the full Crucible Forge gameplay loop that the Crucible Atlas branch scales and rewards."
+      "reason": "加入完整的熔炉锻造玩法循环，本模组的熔炉分支会对其进行强化与奖励。"
     }
   ],
   "commands": [
     {
       "command": "/atlasexp",
-      "description": "Show your active Atlas preset, allocated expansion node count, free Atlas Passive Points, and available Orbs of Unmaking.",
+      "description": "显示当前异界天赋预设、已分配的扩展节点数、可用异界天赋点与持有的撤销石。",
       "category": "General"
     },
     {
       "command": "/atlasexp list",
-      "description": "List every registered branch and node with [ON], [OPEN], or [LOCK] status, point costs, and effects.",
+      "description": "列出所有已注册分支与节点，包含[已分配]、[可分配]或[未解锁]状态、点数消耗与效果。",
       "category": "General"
     },
     {
       "command": "/atlasexp alloc <node_id>",
-      "description": "Allocate a reachable expansion node on the active Atlas preset (alias: /atlasexp allocate <node_id>).",
+      "description": "在当前异界天赋预设上分配一个可到达的扩展节点（别名：/atlasexp allocate <node_id>）。",
       "category": "Tree"
     },
     {
       "command": "/atlasexp refund <node_id>",
-      "description": "Refund an allocated expansion node using an Orb of Unmaking (alias: /atlasexp unalloc <node_id>).",
+      "description": "使用撤销石撤销一个已分配的扩展节点（别名：/atlasexp unalloc <node_id>）。",
       "category": "Tree"
     },
     {
       "command": "/atlasexp reset",
-      "description": "Refund all expansion nodes on the active Atlas preset (alias: /atlasexp refundall).",
+      "description": "撤销当前异界天赋预设上的所有扩展节点（别名：/atlasexp refundall）。",
       "category": "Tree"
     }
   ]

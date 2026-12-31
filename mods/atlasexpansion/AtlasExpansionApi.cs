@@ -66,12 +66,12 @@ public static class AtlasExpansionApi
             NodesById.Clear();
             Adjacency.Clear();
             var hub = new ExpansionNode(
-                HubNodeId, "core", "Atlas Nexus", ExpansionNodeKind.Hub, 0, 0f, 0f, [],
+                HubNodeId, "core", "异界枢纽", ExpansionNodeKind.Hub, 0, 0f, 0f, [],
                 [
-                    "The heart of the Expanded Atlas.",
-                    "Branches radiate outward from here — one per league or mod expansion.",
-                    "Allocations share your Atlas Passive Points per Atlas Preset (I / II / III).",
-                    "Refunding any node costs 1 Atlas Respec Point (Orb of Unmaking)."
+                    "扩展异界图鉴的核心。",
+                    "分支由此向外延伸——每个联盟或模组扩展各占一支。",
+                    "分配的天赋会按异界天赋预设（I / II / III）共享你的异界天赋点。",
+                    "撤销任意节点需消耗 1 个异界天赋重置点（撤销石）。"
                 ],
                 AccentHex: "D4AF37");
             NodesById[HubNodeId] = hub;

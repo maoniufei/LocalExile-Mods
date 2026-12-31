@@ -70,90 +70,90 @@ internal sealed class CrucibleBranch(AtlasExpansionMod.Choices choices, Action<s
         var nodes = new List<ExpansionNode>
         {
             // Gateway node right off the center hub (0, 0) -> (140, 0)
-            new(EnableNodeId, BranchId, "Awakened Crucible", ExpansionNodeKind.Notable, 1, 145f, 0f,
+            new(EnableNodeId, BranchId, "觉醒熔炉", ExpansionNodeKind.Notable, 1, 145f, 0f,
                 [AtlasExpansionApi.HubNodeId],
                 [
-                    "Enables Crucible Forges to appear in your Maps in any League",
-                    $"+{baseSpawn}% base chance for your Maps to contain a Crucible Forge",
-                    "Crucible Weapon & Shield Passive Trees remain active even if unallocated later"
+                    "在任意联盟中，使你的地图可以出现熔炉锻造",
+                    $"使你的地图包含熔炉锻造的基础几率为 +{baseSpawn}%",
+                    "即使之后取消分配，熔炉武器与盾牌天赋树仍会保持生效"
                 ],
                 new Dictionary<string, int> { [StatSpawnPct] = baseSpawn },
                 AccentHex: "FF7A28"),
 
             // --- Upper-Right Sub-Branch: Forge Spawn Chance (20% -> 35% -> 50% -> 70% -> 100%) ---
-            new("crucible_spawn_1", BranchId, "Molten Veins I", ExpansionNodeKind.Small, 1, 250f, -125f,
+            new("crucible_spawn_1", BranchId, "熔火脉络 I", ExpansionNodeKind.Small, 1, 250f, -125f,
                 [EnableNodeId],
-                ["+15% chance for your Maps to contain a Crucible Forge"],
+                ["+15% 几率使你的地图包含熔炉锻造"],
                 new Dictionary<string, int> { [StatSpawnPct] = 15 }),
-            new("crucible_spawn_2", BranchId, "Molten Veins II", ExpansionNodeKind.Small, 1, 355f, -185f,
+            new("crucible_spawn_2", BranchId, "熔火脉络 II", ExpansionNodeKind.Small, 1, 355f, -185f,
                 ["crucible_spawn_1"],
-                ["+15% chance for your Maps to contain a Crucible Forge"],
+                ["+15% 几率使你的地图包含熔炉锻造"],
                 new Dictionary<string, int> { [StatSpawnPct] = 15 }),
-            new("crucible_spawn_3", BranchId, "Molten Veins III", ExpansionNodeKind.Small, 1, 470f, -205f,
+            new("crucible_spawn_3", BranchId, "熔火脉络 III", ExpansionNodeKind.Small, 1, 470f, -205f,
                 ["crucible_spawn_2"],
-                ["+20% chance for your Maps to contain a Crucible Forge"],
+                ["+20% 几率使你的地图包含熔炉锻造"],
                 new Dictionary<string, int> { [StatSpawnPct] = 20 }),
-            new("crucible_spawn_mastery", BranchId, "Eternal Forge", ExpansionNodeKind.Notable, 1, 585f, -165f,
+            new("crucible_spawn_mastery", BranchId, "永恒熔炉", ExpansionNodeKind.Notable, 1, 585f, -165f,
                 ["crucible_spawn_3"],
                 [
-                    "+30% chance for your Maps to contain a Crucible Forge",
-                    "With all Molten Veins allocated, every Map is guaranteed a Crucible Forge (100%)"
+                    "+30% 几率使你的地图包含熔炉锻造",
+                    "点满所有熔火脉络后，每张地图必定出现熔炉锻造（100%）"
                 ],
                 new Dictionary<string, int> { [StatSpawnPct] = 30 },
                 AccentHex: "FF943D"),
 
             // --- Center-Right Sub-Branch: Crucible XP Gain (+25% -> +50% -> +100%) ---
-            new("crucible_xp_1", BranchId, "Tempered Channeling I", ExpansionNodeKind.Small, 1, 275f, -30f,
+            new("crucible_xp_1", BranchId, "淬炼引导 I", ExpansionNodeKind.Small, 1, 275f, -30f,
                 [EnableNodeId],
-                ["+25% increased Crucible Weapon Tree Experience gained"],
+                ["熔炉武器天赋树获得的经验提高 25%"],
                 new Dictionary<string, int> { [StatXpPct] = 25 }),
-            new("crucible_xp_2", BranchId, "Tempered Channeling II", ExpansionNodeKind.Small, 1, 400f, -50f,
+            new("crucible_xp_2", BranchId, "淬炼引导 II", ExpansionNodeKind.Small, 1, 400f, -50f,
                 ["crucible_xp_1"],
-                ["+25% increased Crucible Weapon Tree Experience gained"],
+                ["熔炉武器天赋树获得的经验提高 25%"],
                 new Dictionary<string, int> { [StatXpPct] = 25 }),
-            new("crucible_xp_mastery", BranchId, "Titanic Furnace", ExpansionNodeKind.Notable, 1, 530f, -45f,
+            new("crucible_xp_mastery", BranchId, "泰坦熔炉", ExpansionNodeKind.Notable, 1, 530f, -45f,
                 ["crucible_xp_2"],
                 [
-                    "+50% increased Crucible Weapon Tree Experience gained",
-                    "Reaches 2x total Crucible Experience with Tempered Channeling"
+                    "熔炉武器天赋树获得的经验提高 50%",
+                    "搭配淬炼引导，熔炉经验总加成达到 2 倍"
                 ],
                 new Dictionary<string, int> { [StatXpPct] = 50 },
                 AccentHex: "FFAA44"),
 
             // --- Lower-Right Sub-Branch: Tree Tier Quality, Depth & Geodes ---
-            new("crucible_quality_1", BranchId, "Deep Smithing I", ExpansionNodeKind.Small, 1, 265f, 105f,
+            new("crucible_quality_1", BranchId, "深层锻造 I", ExpansionNodeKind.Small, 1, 265f, 105f,
                 [EnableNodeId],
                 [
-                    "+25% chance for newly revealed Crucible nodes to upgrade by 1 Tier",
-                    "+30% increased chance for Crucible Forges to drop Igneous & Crystalline Geodes"
+                    "新揭示的熔炉节点有 25% 几率提升 1 阶",
+                    "熔炉锻造掉落火岩矿簇与水晶矿簇的几率提高 30%"
                 ],
                 new Dictionary<string, int> { [StatTierUpPct] = 25, [StatGeodePct] = 30 }),
-            new("crucible_quality_2", BranchId, "Deep Smithing II", ExpansionNodeKind.Small, 1, 390f, 145f,
+            new("crucible_quality_2", BranchId, "深层锻造 II", ExpansionNodeKind.Small, 1, 390f, 145f,
                 ["crucible_quality_1"],
                 [
-                    "+25% chance for newly revealed Crucible nodes to upgrade by 1 Tier",
-                    "+30% increased chance for Crucible Forges to drop Igneous & Crystalline Geodes"
+                    "新揭示的熔炉节点有 25% 几率提升 1 阶",
+                    "熔炉锻造掉落火岩矿簇与水晶矿簇的几率提高 30%"
                 ],
                 new Dictionary<string, int> { [StatTierUpPct] = 25, [StatGeodePct] = 30 }),
-            new("crucible_quality_mastery", BranchId, "Masterwork Forging", ExpansionNodeKind.Notable, 1, 525f, 120f,
+            new("crucible_quality_mastery", BranchId, "大师锻造", ExpansionNodeKind.Notable, 1, 525f, 120f,
                 ["crucible_quality_2"],
                 [
-                    "Newly revealed Crucible Trees have a minimum depth of 4 (50% chance for depth 5)",
-                    "+50% increased chance for Crucible Forges to drop Igneous & Crystalline Geodes"
+                    "新揭示的熔炉天赋树最低深度为 4（50% 几率为深度 5）",
+                    "熔炉锻造掉落火岩矿簇与水晶矿簇的几率提高 50%"
                 ],
                 new Dictionary<string, int> { [StatMinDepth] = 4, [StatGeodePct] = 50 },
                 AccentHex: "FF6B2B"),
 
             // --- Capstone 10-Point Keystone (ONLY visible/allocatable when Exciting Items is installed!) ---
-            new(ExcitingKeystoneId, BranchId, "Crucible of Excitement", ExpansionNodeKind.Keystone, keystoneCost, 665f, 35f,
+            new(ExcitingKeystoneId, BranchId, "惊喜熔炉", ExpansionNodeKind.Keystone, keystoneCost, 665f, 35f,
                 ["crucible_xp_mastery", "crucible_quality_mastery"],
                 [
-                    $"Costs {keystoneCost} Atlas Passive Points (requires Exciting Items mod)",
-                    "Newly revealed and combined Crucible Trees (including Unique Weapons & Shields) can forge unique Exciting Crucible Modifiers",
-                    "Vanilla Crucible modifiers remain the primary pool; Exciting modifiers scale by tree depth:",
-                    "  • Columns 1–2: Potent generic upgrades",
-                    "  • Columns 3–4: Unique build-defining mechanics",
-                    "  • Column 5: Extraordinary Keystone-level powers with real downsides"
+                    $"消耗 {keystoneCost} 点异界天赋点（需要惊喜装备模组）",
+                    "新揭示与合成的熔炉天赋树（包括传奇武器与盾牌）可锻造出专属的惊喜熔炉词缀",
+                    "原生熔炉词缀仍是主要池；惊喜词缀随天赋树深度提升：",
+                    "  • 第 1–2 列：强力的通用提升",
+                    "  • 第 3–4 列：专属的流派核心机制",
+                    "  • 第 5 列：基石天赋级别的非凡力量，并带有实际代价"
                 ],
                 new Dictionary<string, int> { [StatExcitingKeystone] = 1 },
                 RequiresMod: "excitingitems",
@@ -162,8 +162,8 @@ internal sealed class CrucibleBranch(AtlasExpansionMod.Choices choices, Action<s
 
         var branch = new ExpansionBranch(
             BranchId,
-            "Crucible",
-            "Unlock Crucible Forges in Maps in any league, boost Forge spawn rate, XP, tree depth/tiers, Geodes, and Exciting Crucible outcomes.",
+            "熔炉",
+            "在任意联盟的地图中解锁熔炉锻造，提高其出现几率、经验、天赋树深度/品阶、矿簇掉落以及惊喜熔炉成果。",
             "FF7A28",
             nodes);
 
@@ -356,7 +356,7 @@ internal sealed class CrucibleBranch(AtlasExpansionMod.Choices choices, Action<s
                         if (forged.Count > 0)
                         {
                             treeChanged = true;
-                            announcements.Add($"Crucible of Excitement forged: {string.Join(", ", forged)}");
+                            announcements.Add($"惊喜熔炉已锻造：{string.Join("、", forged)}");
                         }
                     }
 
@@ -390,7 +390,7 @@ internal sealed class CrucibleBranch(AtlasExpansionMod.Choices choices, Action<s
                             }
                             catch { }
                         }
-                        announcements.Add($"+{bonusXp} bonus Crucible XP (+{xpBonusPct}% Atlas Expansion)");
+                        announcements.Add($"+{bonusXp} 额外熔炉经验（+{xpBonusPct}% 异界扩展）");
                     }
                 }
 
@@ -488,9 +488,21 @@ internal sealed class CrucibleBranch(AtlasExpansionMod.Choices choices, Action<s
         var (px, py) = Program.PlayerOf(player).Position;
         var lying = new WorldItemObject(px, py, geode);
         uint dropId = player.Instance.Ground.Add(lying, player);
-        string name = catalog.ByHash(geode.TypeHash)?.Name ?? "Crucible Geode";
+        string name = GeodeDisplayName(catalog.ByHash(geode.TypeHash));
         await Game.SendGroundItem(player, dropId, lying, $"atlasexpansion: bonus {name}", justDropped: true);
-        await Program.Send(player, InstanceChat.ChatLine($"Atlas Expansion: Bonus {name} dropped!"), "0x0017 bonus crucible geode");
+        await Program.Send(player, InstanceChat.ChatLine($"异界扩展：额外掉落了{name}！"), "0x0017 bonus crucible geode");
+    }
+
+    /// <summary>Displays the two Crucible Geodes with their official Simplified Chinese item names even when the server catalog is English.</summary>
+    static string GeodeDisplayName(ItemCatalog.BaseType? baseType)
+    {
+        string id = baseType?.Id ?? "";
+        if (id.EndsWith("/CrucibleGeodeUber", StringComparison.OrdinalIgnoreCase)) return "水晶矿簇";
+        if (id.EndsWith("/CrucibleGeode", StringComparison.OrdinalIgnoreCase)) return "火岩矿簇";
+        string name = baseType?.Name ?? "";
+        if (name.Equals("Crystalline Geode", StringComparison.OrdinalIgnoreCase)) return "水晶矿簇";
+        if (name.Equals("Igneous Geode", StringComparison.OrdinalIgnoreCase)) return "火岩矿簇";
+        return string.IsNullOrWhiteSpace(name) ? "熔炉矿簇" : name;
     }
 
     // ---- Crucible StoredTree JSON helpers ----
